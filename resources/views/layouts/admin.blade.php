@@ -44,13 +44,13 @@
                         @if($appSetting && $appSetting->logo_path)
                             <img src="{{ $appSetting->logo_url }}" class="h-9 w-auto max-w-[130px] object-contain" alt="{{ $appSetting->app_name }}">
                         @else
-                            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-700 via-brand-600 to-teal-500 text-white font-black text-sm flex items-center justify-center shadow-md shadow-brand-600/20 group-hover:scale-105 transition">
-                                1
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] text-white font-black text-sm flex items-center justify-center shadow-md shadow-emerald-800/20 group-hover:scale-105 transition">
+                                S
                             </div>
                             <div>
                                 <div class="flex items-center gap-1.5">
-                                    <span class="font-extrabold text-slate-900 tracking-tight text-base leading-none">{{ $appSetting->app_name ?? 'LMS KAB Berau' }}</span>
-                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-black bg-brand-50 text-brand-700 border border-brand-200/80">{{ $appSetting->badge_text ?? 'OFFICIAL' }}</span>
+                                    <span class="font-extrabold text-slate-900 tracking-tight text-base leading-none">{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-50 text-[#26572A] border border-emerald-200">{{ $appSetting->badge_text ?? 'OFFICIAL' }}</span>
                                 </div>
                                 <p class="text-[10px] font-mono font-medium text-slate-400 mt-0.5 uppercase tracking-wider">Management Console</p>
                             </div>

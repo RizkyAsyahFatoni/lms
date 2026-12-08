@@ -11,11 +11,11 @@
             @if($appSetting && $appSetting->logo_path)
                 <img src="{{ $appSetting->logo_url }}" class="h-12 w-auto mx-auto object-contain" alt="{{ $appSetting->app_name }}">
             @else
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-700 via-brand-600 to-teal-500 text-white font-black text-2xl flex items-center justify-center mx-auto shadow-md shadow-brand-600/20">
-                    1
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] text-white font-black text-2xl flex items-center justify-center mx-auto shadow-md shadow-emerald-800/20">
+                    S
                 </div>
             @endif
-            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Portal Masuk {{ $appSetting->app_name ?? 'LMS KAB Berau' }}</h1>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Portal Masuk {{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}</h1>
             <p class="text-xs sm:text-sm text-slate-500">Pilih jalur autentikasi sesuai profil kepesertaan Anda untuk mengakses pembelajaran dan sertifikat.</p>
         </div>
 
@@ -370,7 +370,9 @@
         </div>
 
         <script nonce="{{ $cspNonce ?? '' }}">
+            var isSubmitting = false;
             function quickSubmit(email, password) {
+                if (isSubmitting) return;
                 var emailInput = document.getElementById('email');
                 var passwordInput = document.getElementById('password');
                 if (emailInput && passwordInput) {
@@ -378,10 +380,30 @@
                     passwordInput.value = password;
                     var form = emailInput.closest('form');
                     if (form) {
+                        isSubmitting = true;
                         form.submit();
                     }
                 }
             }
+
+            // Prevent double submission on all POST forms on this page
+            document.addEventListener('DOMContentLoaded', function() {
+                var forms = document.querySelectorAll('form[method="POST"]');
+                forms.forEach(function(f) {
+                    f.addEventListener('submit', function(e) {
+                        if (isSubmitting) {
+                            e.preventDefault();
+                            return false;
+                        }
+                        isSubmitting = true;
+                        var btn = f.querySelector('button[type="submit"]');
+                        if (btn) {
+                            btn.disabled = true;
+                            btn.classList.add('opacity-70', 'cursor-not-allowed');
+                        }
+                    });
+                });
+            });
         </script>
 
     </div>

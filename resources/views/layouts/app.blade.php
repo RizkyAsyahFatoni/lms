@@ -52,17 +52,17 @@
                         @if($appSetting && $appSetting->logo_path)
                             <img src="{{ $appSetting->logo_url }}" class="h-10 w-auto max-w-[170px] object-contain" alt="{{ $appSetting->app_name }}">
                         @else
-                            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-700 via-brand-600 to-teal-500 flex items-center justify-center text-white font-black text-xl shadow-sm group-hover:scale-105 transition-transform duration-200">
-                                1
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] flex items-center justify-center text-white font-black text-xl shadow-sm group-hover:scale-105 transition-transform duration-200">
+                                S
                             </div>
                             <div class="flex flex-col">
                                 <div class="flex items-center gap-1.5">
                                     <span class="font-black text-slate-900 tracking-tight text-lg leading-tight">
-                                        ONE<span class="text-brand-600">LEARNING</span>
+                                        SI<span class="text-[#26572A]">KOMPETEN</span> <span class="text-[#309194] font-extrabold text-sm">BERAU</span>
                                     </span>
-                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-teal-50 text-teal-700 border border-teal-200/60 uppercase">{{ $appSetting->badge_text ?? 'PRO' }}</span>
+                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-[#26572A] border border-emerald-200 uppercase">{{ $appSetting->badge_text ?? 'OFFICIAL' }}</span>
                                 </div>
-                                <span class="text-[10px] text-slate-500 font-medium tracking-wide">{{ $appSetting->tagline ?? 'Enterprise Learning Platform' }}</span>
+                                <span class="text-[10px] text-slate-500 font-medium tracking-wide">{{ $appSetting->tagline ?? 'Sistem Informasi Pengembangan Kompetensi ASN' }}</span>
                             </div>
                         @endif
                     </a>
@@ -398,10 +398,10 @@
                         @if($appSetting && $appSetting->logo_path)
                             <img src="{{ $appSetting->logo_url }}" class="h-8 w-auto max-w-[150px] object-contain" alt="{{ $appSetting->app_name }}">
                         @else
-                            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-700 to-teal-500 flex items-center justify-center text-white font-black text-sm shadow-sm">
-                                1
+                            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#26572A] to-[#309194] flex items-center justify-center text-white font-black text-sm shadow-sm">
+                                S
                             </div>
-                            <span class="font-black text-slate-900 tracking-tight text-base">LMS <span class="text-brand-600">KAB BERAU</span></span>
+                            <span class="font-black text-slate-900 tracking-tight text-base">SIKOMPETEN <span class="text-[#309194]">BERAU</span></span>
                         @endif
                     </div>
                     <p class="text-slate-500 leading-relaxed text-xs">
