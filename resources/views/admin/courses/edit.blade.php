@@ -616,9 +616,17 @@ document.addEventListener('alpine:init', () => {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1.5">⏰ Waktu Pelaksanaan</label>
-                                <input type="time" name="schedule_time" value="{{ old('schedule_time', $course->schedule_time) }}"
-                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none font-mono">
-                                <p class="text-[11px] text-slate-400 mt-1">Waktu mulai kegiatan (khusus webinar/tatap muka/bimtek).</p>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="time" name="schedule_time" value="{{ old('schedule_time', $course->schedule_time) }}"
+                                           aria-label="Jam mulai"
+                                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none font-mono">
+                                    <input type="time" name="schedule_end_time" value="{{ old('schedule_end_time', $course->schedule_end_time) }}"
+                                           aria-label="Jam selesai"
+                                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none font-mono">
+                                </div>
+                                @error('schedule_time')<p class="text-[11px] text-red-600 mt-1">{{ $message }}</p>@enderror
+                                @error('schedule_end_time')<p class="text-[11px] text-red-600 mt-1">{{ $message }}</p>@enderror
+                                <p class="text-[11px] text-slate-400 mt-1">Jam mulai (kiri) dan jam selesai (kanan) kegiatan harian (khusus webinar/tatap muka/bimtek). Jam selesai boleh kosong.</p>
                             </div>
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1.5">📋 Batas Pendaftaran</label>

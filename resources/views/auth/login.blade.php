@@ -194,6 +194,8 @@
                         </button>
                     </form>
 
+                    @if(app()->environment('local', 'testing'))
+                    {{-- Tombol isi-otomatis demo hanya dirender pada lingkungan local/testing --}}
                     <!-- Quick Autofill Pills for General Form -->
                     <div class="pt-2 border-t border-slate-100/80">
                         <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
@@ -227,6 +229,7 @@
                             </button>
                         </div>
                     </div>
+                    @endif
                 </div>
 
                 <!-- Footer Links -->
@@ -241,6 +244,8 @@
 
         </div>
 
+        @if(app()->environment('local', 'testing'))
+        {{-- Kartu akses cepat demo (berisi akun demo) hanya dirender pada lingkungan local/testing --}}
         <!-- ======================================================== -->
         <!-- DEMO INSTANT LOGIN (1-KLIK MASUK SESUAI PERAN) -->
         <!-- ======================================================== -->
@@ -368,9 +373,12 @@
                 </form>
             </div>
         </div>
+        @endif
 
         <script nonce="{{ $cspNonce ?? '' }}">
             var isSubmitting = false;
+            {{-- Fungsi quick login demo hanya dirender pada lingkungan local/testing --}}
+            @if(app()->environment('local', 'testing'))
             function quickSubmit(email, password) {
                 if (isSubmitting) return;
                 var emailInput = document.getElementById('email');
@@ -385,6 +393,7 @@
                     }
                 }
             }
+            @endif
 
             // Prevent double submission on all POST forms on this page
             document.addEventListener('DOMContentLoaded', function() {

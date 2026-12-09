@@ -17,3 +17,6 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Dump halaman admin untuk pengujian lokal (berisi data pengguna) - jangan pernah di-commit
+/public/test_users_index.html

@@ -69,6 +69,7 @@ class Course extends Model
         'start_date',
         'end_date',
         'schedule_time',
+        'schedule_end_time',
         'schedule_location',
         'registration_deadline',
         'learning_method',
