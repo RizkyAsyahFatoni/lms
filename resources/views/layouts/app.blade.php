@@ -502,5 +502,6 @@
     </footer>
 
 @yield('scripts')
+<x-tester.switcher />
 </body>
 </html>

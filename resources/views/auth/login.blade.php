@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@inject('testerAccess', 'App\Services\TesterAccess')
 <div class="min-h-[85vh] py-12 px-4 sm:px-6 lg:px-8 relative">
     <div class="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(20,184,166,0.12),transparent)] pointer-events-none"></div>
 
@@ -102,13 +103,13 @@
                         <span>{{ $ssoSetting->button_label ?? 'Masuk via SSO ASN Daerah / SIMPEG' }}</span>
                     </a>
 
-                    @if(app()->environment('local', 'testing'))
-                    <!-- Mock SSO Login for Local Demo -->
+                    @if($testerAccess->mockSsoEnabled())
+                    <!-- Simulasi SSO: mode pengujian terlindungi (server memeriksa izin pada setiap klik) -->
                     <form action="{{ route('auth.sso.mock') }}" method="POST">
                         @csrf
-                        <button type="submit" 
-                                class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-mono font-medium text-brand-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition shadow-2xs cursor-pointer">
-                            <span>⚡ Simulasi Masuk SSO ASN (Demo SIMPEG)</span>
+                        <button type="submit" @disabled(! $testerAccess->anonymousAllowed())
+                                class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-mono font-medium text-brand-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition shadow-2xs {{ $testerAccess->anonymousAllowed() ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
+                            <span>&#9889; Simulasi Masuk SSO ASN (Demo SIMPEG)</span>
                         </button>
                     </form>
                     @endif
@@ -194,42 +195,7 @@
                         </button>
                     </form>
 
-                    @if(app()->environment('local', 'testing'))
-                    {{-- Tombol isi-otomatis demo hanya dirender pada lingkungan local/testing --}}
-                    <!-- Quick Autofill Pills for General Form -->
-                    <div class="pt-2 border-t border-slate-100/80">
-                        <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-                            <span class="font-medium">Isi otomatis cepat:</span>
-                            <span class="text-[10px] font-mono text-slate-400">klik untuk mengisi & masuk</span>
-                        </div>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button type="button" 
-                                    onclick="quickSubmit('admin@example.com', 'password')" 
-                                    class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-purple-800 border border-slate-200/80 hover:border-purple-300 transition flex items-center justify-between group cursor-pointer">
-                                <span>👑 Admin</span>
-                                <span class="text-[9px] text-slate-400 group-hover:text-purple-600 font-mono">1-Klik &rarr;</span>
-                            </button>
-                            <button type="button" 
-                                    onclick="quickSubmit('budi@example.com', 'password')" 
-                                    class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200/80 hover:border-teal-300 transition flex items-center justify-between group cursor-pointer">
-                                <span>👤 User (ASN)</span>
-                                <span class="text-[9px] text-slate-400 group-hover:text-teal-600 font-mono">1-Klik &rarr;</span>
-                            </button>
-                            <button type="button" 
-                                    onclick="quickSubmit('narasumber@berau.go.id', 'password')" 
-                                    class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-50 hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200/80 hover:border-amber-300 transition flex items-center justify-between group cursor-pointer">
-                                <span>🎓 Trainer</span>
-                                <span class="text-[9px] text-slate-400 group-hover:text-amber-700 font-mono">1-Klik &rarr;</span>
-                            </button>
-                            <button type="button" 
-                                    onclick="quickSubmit('admin.opd@berau.go.id', 'password')" 
-                                    class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200/80 hover:border-sky-300 transition flex items-center justify-between group cursor-pointer">
-                                <span>🏛️ Admin OPD</span>
-                                <span class="text-[9px] text-slate-400 group-hover:text-sky-600 font-mono">1-Klik &rarr;</span>
-                            </button>
-                        </div>
-                    </div>
-                    @endif
+                    <x-auth.quick-access variant="pills" />
                 </div>
 
                 <!-- Footer Links -->
@@ -244,156 +210,10 @@
 
         </div>
 
-        @if(app()->environment('local', 'testing'))
-        {{-- Kartu akses cepat demo (berisi akun demo) hanya dirender pada lingkungan local/testing --}}
-        <!-- ======================================================== -->
-        <!-- DEMO INSTANT LOGIN (1-KLIK MASUK SESUAI PERAN) -->
-        <!-- ======================================================== -->
-        <div class="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-400 text-white flex items-center justify-center font-bold text-base shadow-xs shadow-amber-500/20 shrink-0">
-                        ⚡
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h3 class="text-sm font-bold text-slate-900">Akses Cepat Mode Demo (1-Klik Masuk)</h3>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                FITUR DEMO
-                            </span>
-                        </div>
-                        <p class="text-xs text-slate-500 mt-0.5">Klik salah satu profil peran di bawah untuk langsung masuk otomatis ke dashboard masing-masing.</p>
-                    </div>
-                </div>
-                <div class="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/70 shrink-0 self-start sm:self-auto">
-                    <span>Sandi Bawaan:</span>
-                    <code class="font-bold text-slate-800 bg-white px-1.5 py-0.5 rounded border border-slate-200">password</code>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <!-- 1. Administrator -->
-                <form action="{{ route('login') }}" method="POST" class="w-full">
-                    @csrf
-                    <input type="hidden" name="email" value="admin@example.com">
-                    <input type="hidden" name="password" value="password">
-                    <button type="submit" 
-                            class="w-full h-full text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-purple-50/70 border border-slate-200/90 hover:border-purple-300 transition-all duration-150 group shadow-2xs hover:shadow-sm flex flex-col justify-between cursor-pointer">
-                        <div class="space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-base">👑</span>
-                                <span class="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 border border-purple-200">
-                                    ADMIN
-                                </span>
-                            </div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-purple-700 transition">Administrator LMS</div>
-                            <div class="text-[11px] font-mono text-slate-500 truncate">admin@example.com</div>
-                            <div class="text-[10px] text-slate-400 leading-tight">Super Admin & Pengaturan Master BKPSDM</div>
-                        </div>
-                        <div class="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-purple-600 group-hover:text-purple-700">
-                            <span>Masuk Admin</span>
-                            <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                        </div>
-                    </button>
-                </form>
-
-                <!-- 2. Peserta ASN (User) -->
-                <form action="{{ route('login') }}" method="POST" class="w-full">
-                    @csrf
-                    <input type="hidden" name="email" value="budi@example.com">
-                    <input type="hidden" name="password" value="password">
-                    <button type="submit" 
-                            class="w-full h-full text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-teal-50/70 border border-slate-200/90 hover:border-teal-300 transition-all duration-150 group shadow-2xs hover:shadow-sm flex flex-col justify-between cursor-pointer">
-                        <div class="space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-base">👤</span>
-                                <span class="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md bg-teal-100 text-teal-700 border border-teal-200">
-                                    USER (ASN)
-                                </span>
-                            </div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-teal-700 transition">Budi Santoso, S.Kom</div>
-                            <div class="text-[11px] font-mono text-slate-500 truncate">budi@example.com</div>
-                            <div class="text-[10px] text-slate-400 leading-tight">Peserta ASN, Tracker 20 JP & Transkrip</div>
-                        </div>
-                        <div class="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-teal-600 group-hover:text-teal-700">
-                            <span>Masuk User</span>
-                            <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                        </div>
-                    </button>
-                </form>
-
-                <!-- 3. Trainer / Narasumber -->
-                <form action="{{ route('login') }}" method="POST" class="w-full">
-                    @csrf
-                    <input type="hidden" name="email" value="narasumber@berau.go.id">
-                    <input type="hidden" name="password" value="password">
-                    <button type="submit" 
-                            class="w-full h-full text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-amber-50/70 border border-slate-200/90 hover:border-amber-300 transition-all duration-150 group shadow-2xs hover:shadow-sm flex flex-col justify-between cursor-pointer">
-                        <div class="space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-base">🎓</span>
-                                <span class="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
-                                    TRAINER
-                                </span>
-                            </div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-amber-800 transition">Fajar Hidayat, M.Kom</div>
-                            <div class="text-[11px] font-mono text-slate-500 truncate">narasumber@berau.go.id</div>
-                            <div class="text-[10px] text-slate-400 leading-tight">Widyaiswara / Penilaian & Kelas Ampu</div>
-                        </div>
-                        <div class="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-amber-700 group-hover:text-amber-800">
-                            <span>Masuk Trainer</span>
-                            <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                        </div>
-                    </button>
-                </form>
-
-                <!-- 4. Admin OPD -->
-                <form action="{{ route('login') }}" method="POST" class="w-full">
-                    @csrf
-                    <input type="hidden" name="email" value="admin.opd@berau.go.id">
-                    <input type="hidden" name="password" value="password">
-                    <button type="submit" 
-                            class="w-full h-full text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-sky-50/70 border border-slate-200/90 hover:border-sky-300 transition-all duration-150 group shadow-2xs hover:shadow-sm flex flex-col justify-between cursor-pointer">
-                        <div class="space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-base">🏛️</span>
-                                <span class="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md bg-sky-100 text-sky-700 border border-sky-200">
-                                    ADMIN OPD
-                                </span>
-                            </div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-sky-700 transition">Hendra Wijaya, S.Kom</div>
-                            <div class="text-[11px] font-mono text-slate-500 truncate">admin.opd@berau.go.id</div>
-                            <div class="text-[10px] text-slate-400 leading-tight">Diskominfo, Usulan Diklat & Kepatuhan JP</div>
-                        </div>
-                        <div class="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-sky-600 group-hover:text-sky-700">
-                            <span>Masuk Admin OPD</span>
-                            <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                        </div>
-                    </button>
-                </form>
-            </div>
-        </div>
-        @endif
+        <x-auth.quick-access variant="cards" />
 
         <script nonce="{{ $cspNonce ?? '' }}">
             var isSubmitting = false;
-            {{-- Fungsi quick login demo hanya dirender pada lingkungan local/testing --}}
-            @if(app()->environment('local', 'testing'))
-            function quickSubmit(email, password) {
-                if (isSubmitting) return;
-                var emailInput = document.getElementById('email');
-                var passwordInput = document.getElementById('password');
-                if (emailInput && passwordInput) {
-                    emailInput.value = email;
-                    passwordInput.value = password;
-                    var form = emailInput.closest('form');
-                    if (form) {
-                        isSubmitting = true;
-                        form.submit();
-                    }
-                }
-            }
-            @endif
 
             // Prevent double submission on all POST forms on this page
             document.addEventListener('DOMContentLoaded', function() {

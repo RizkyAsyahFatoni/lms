@@ -64,3 +64,7 @@ Buku panduan lengkap sistem, arsitektur data, penjelasan fitur per peran penggun
 
 ---
 *Dikembangkan secara resmi untuk Badan Kepegawaian dan Pengembangan Sumber Daya Manusia (BKPSDM) Pemerintah Kabupaten Berau.*
+
+## Mode penguji dan build frontend
+
+Ganti peran lima peran untuk penguji (lokal dan VPS dev) serta cara build/redeploy: [docs/PENGUJI_DAN_BUILD.md](docs/PENGUJI_DAN_BUILD.md).

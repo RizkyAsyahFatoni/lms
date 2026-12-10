@@ -105,20 +105,16 @@ class GoogleAuthController extends Controller
      */
     public function mockLogin(Request $request): RedirectResponse
     {
-        if (!app()->environment('local', 'testing')) {
-            abort(404, 'Endpoint simulasi login Google hanya tersedia pada lingkungan pengembangan lokal.');
-        }
+        // Mode pengujian terlindungi, sama seperti simulasi SSO.
+        $access = app(\App\Services\TesterAccess::class);
+        abort_unless($access->mockSsoEnabled(), 404, 'Simulasi login Google tidak tersedia.');
+        abort_unless($access->mockSsoAllowed($request), 403, 'Simulasi Google hanya untuk penguji yang sudah login dan berizin.');
 
-        $setting = GoogleSetting::getSettings();
+        // Identitas simulasi selalu akun peran sintetis; input email/nama dari request diabaikan.
+        $persona = $access->switchTo($request, 'peserta');
 
-        $googleUser = [
-            'sub' => 'google_mock_' . rand(100000, 999999),
-            'name' => $request->input('name', 'Pengguna Google Demo'),
-            'email' => $request->input('email', 'google.user@gmail.com'),
-            'picture' => $request->input('picture', null),
-        ];
-
-        return $this->loginOrCreateUser($googleUser, $setting);
+        return redirect()->intended(route('dashboard'))
+            ->with('success', "Simulasi Google berhasil sebagai {$persona->name}.");
     }
 
     /**

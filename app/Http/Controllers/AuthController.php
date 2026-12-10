@@ -30,6 +30,16 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $remember)) {
             $user = Auth::user();
 
+            // Akun peran sintetis hanya boleh dimasuki lewat ganti peran penguji, bukan lewat password.
+            if (($user->tester_kind ?? null) === 'persona') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                throw ValidationException::withMessages([
+                    'email' => 'Email atau kata sandi yang Anda masukkan tidak sesuai.',
+                ]);
+            }
+
             // Cek aktivasi akun (KAK: aktivasi/nonaktif akun)
             if (!$user->is_active) {
                 ActivityLog::record('login_blocked', 'Percobaan masuk ke akun yang dinonaktifkan: ' . $user->email, $user->id);

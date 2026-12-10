@@ -799,5 +799,6 @@
 
     @yield('scripts')
     @stack('scripts')
+    <x-tester.switcher />
 </body>
 </html>

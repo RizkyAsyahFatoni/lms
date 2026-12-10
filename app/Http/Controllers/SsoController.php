@@ -119,23 +119,20 @@ class SsoController extends Controller
      */
     public function mockLogin(Request $request): RedirectResponse
     {
-        if (!app()->environment('local', 'testing')) {
-            abort(404, 'Endpoint simulasi login SSO hanya tersedia pada lingkungan pengembangan lokal.');
-        }
+        // Simulasi SSO hanya pada mode pengujian terlindungi: fitur aktif + (anonim lokal ATAU penguji login berizin).
+        $access = app(\App\Services\TesterAccess::class);
+        abort_unless($access->mockSsoEnabled(), 404, 'Simulasi login SSO tidak tersedia.');
+        abort_unless($access->mockSsoAllowed($request), 403, 'Simulasi SSO hanya untuk penguji yang sudah login dan berizin.');
 
         $setting = SsoSetting::getSettings();
 
-        // Simulasi payload data pengguna dari provider SSO (hanya tersedia di lingkungan lokal)
-        $mockUser = [
-            'id' => 'sso-asn-' . rand(1000, 9999),
-            'name' => $request->input('name', 'dr. Budi Santoso, Sp.A'),
-            'email' => $request->input('email', 'budi.santoso@dinkes.go.id'),
-            'nip' => $request->input('nip', '198805142014021003'),
-            'nik' => $request->input('nik', '3510091405880002'),
-            'headline' => 'ASN Pranata Komputer / Dokter Spesialis RSUD',
-        ];
+        // Identitas simulasi SELALU akun peran sintetis. Email/NIP/NIK dari request diabaikan
+        // agar endpoint ini tidak dapat dipakai untuk masuk sebagai akun nyata.
+        $persona = $access->switchTo($request, 'peserta');
+        $persona->forceFill(['sso_provider' => $setting->provider_name, 'sso_id' => 'sso-persona-uji'])->save();
 
-        return $this->loginOrRegisterUser($mockUser, $setting);
+        return redirect()->intended(route('dashboard'))
+            ->with('success', "Simulasi SSO berhasil sebagai {$persona->name} ({$setting->provider_name}).");
     }
 
     /**

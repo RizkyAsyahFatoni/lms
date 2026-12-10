@@ -55,11 +55,17 @@ Route::get('/auth/sso/callback', [SsoController::class, 'callback'])->name('auth
 Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 
-// Simulasi Mock Login hanya boleh aktif pada lingkungan pengembangan lokal & testing
-if (app()->environment('local', 'testing')) {
+// Simulasi SSO/Google dan ganti peran penguji.
+// Rute selalu terdaftar, tetapi setiap handler memeriksa di server (TesterAccess):
+//  - fitur mati (default di production)  => 404
+//  - bukan penguji berizin / bukan anonim-lokal => 403
+Route::middleware('throttle:tester')->group(function () {
     Route::post('/auth/sso/mock-login', [SsoController::class, 'mockLogin'])->name('auth.sso.mock');
     Route::post('/auth/google/mock-login', [GoogleAuthController::class, 'mockLogin'])->name('auth.google.mock');
-}
+    Route::post('/tester/switch/{role}', [\App\Http\Controllers\TesterRoleController::class, 'switch'])
+        ->where('role', '[a-z_]+')->name('tester.switch');
+    Route::post('/tester/return', [\App\Http\Controllers\TesterRoleController::class, 'return'])->name('tester.return');
+});
 
 // Trainer / Instruktur Registration
 Route::get('/trainer/register', [\App\Http\Controllers\TrainerRegistrationController::class, 'show'])->name('trainer.register');

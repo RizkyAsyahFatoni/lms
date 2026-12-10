@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\AppSetting;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pembatas khusus ganti peran penguji. Dibuat bernama agar penghitungnya TERPISAH dari
+        // throttle numerik pada /login (throttle numerik berbagi satu penghitung per IP/pengguna).
+        RateLimiter::for('tester', fn (Request $request) => Limit::perMinute(30)->by('tester|'.($request->user()?->id ?? $request->ip())));
+
         // Share application branding settings globally to all views
         View::composer('*', function ($view) {
             try {
