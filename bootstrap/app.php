@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToGroup('api', \App\Http\Middleware\WafMiddleware::class);
         // Terapkan CheckActive ke semua web request yang sudah login
         $middleware->appendToGroup('web', \App\Http\Middleware\CheckActive::class);
+        // Validasi ulang sesi yang memakai identitas persona (mode penguji) pada setiap request
+        $middleware->appendToGroup('web', \App\Http\Middleware\ValidateTesterSession::class);
         // Terapkan input sanitization ke semua web request (anti-XSS di layer request)
         $middleware->appendToGroup('web', \App\Http\Middleware\SanitizeInputMiddleware::class);
         // Terapkan BSSN & OWASP HTTP Security Headers ke seluruh request

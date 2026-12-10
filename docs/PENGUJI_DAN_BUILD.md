@@ -7,9 +7,13 @@ database, dan unggahan dikelola mandiri di tiap lingkungan** dan tidak disentuh 
 ## 1. Halaman login yang sama
 
 Lokal dan VPS memakai satu view (`resources/views/auth/login.blade.php`) dan satu komponen
-(`resources/views/components/auth/quick-access.blade.php`). Teks tombol SSO/Google, logo, dan nama
-aplikasi dibaca dari tabel `sso_settings`, `google_settings`, dan `app_settings`. Itu **data** di
-masing-masing lingkungan, jadi bisa berbeda dan diatur sendiri lewat panel admin.
+(`resources/views/components/auth/quick-access.blade.php`).
+
+* **Label tombol SSO dan Google** diambil dari berkas bahasa yang dilacak Git, `lang/id/login.php`, dengan locale `id` secara
+  eksplisit, sehingga **sama di semua lingkungan** meski `APP_LOCALE` atau kolom `button_label` di database berbeda.
+  Kolom `button_label` di panel admin hanya disimpan dan tidak dipakai di halaman login.
+* **Tetap di database masing-masing lingkungan:** branding instansi (nama, logo, favicon, footer) dan konfigurasi koneksi
+  (aktif/nonaktif, client id, URL, secret). Tombol Google hanya tampil bila integrasinya aktif di database lingkungan itu.
 
 ## 2. Fitur penguji (lima peran)
 
@@ -23,8 +27,11 @@ Peran: **Administrator, Peserta ASN, Trainer, Admin OPD, Pimpinan**.
 Keamanan (semua ditegakkan di server, bukan di HTML/JavaScript):
 
 * Izin penguji (`users.tester_kind = 'tester'`, aktif) diperiksa pada **setiap** perpindahan peran dan kembali.
-  Izin yang dicabut di tengah sesi langsung berlaku.
-* Pengunjung anonim ditolak (403). Fitur mati menjawab 404. CSRF wajib.
+* Sesi yang memakai identitas peran **divalidasi ulang pada setiap request** (middleware `ValidateTesterSession`).
+  Bila izin penguji dicabut, akun penguji dinonaktifkan/dihapus, fitur dimatikan, atau akun peran diubah di luar jalur ganti
+  peran, sesi langsung diakhiri dan akses ke halaman admin biasa hilang saat itu juga.
+* **Akses cepat anonim hanya untuk `local`/`testing`.** Di lingkungan lain pengunjung anonim ditolak (403)
+  sekalipun `TESTER_ALLOW_ANONYMOUS` keliru diaktifkan. Fitur mati menjawab 404. CSRF wajib.
 * Peran berpindah ke akun sintetis `persona-*@tester.invalid` yang dibuat otomatis di lingkungan itu
   (kata sandi acak yang tidak diketahui siapa pun; tidak bisa login lewat form). Identitas penguji disimpan
   di sesi server dan dapat dipulihkan.
@@ -56,7 +63,9 @@ php artisan lms:tester-provision
 ```
 
 Perintah ini idempoten: membuat/memperbarui akun penguji dari variabel di atas dan menyiapkan kelima akun
-peran. Jalankan lagi bila `TESTER_PASSWORD` diganti. (Opsional: tambahkan perintah yang sama di akhir
+peran. Sebelum menulis apa pun ia memeriksa benturan identitas untuk **seluruh** akun yang diperlukan; bila email
+akun peran (`persona-*@tester.invalid`) atau `TESTER_EMAIL` sudah dimiliki akun biasa, provisioning dihentikan tanpa
+mengubah atau membuat akun apa pun (kode keluar 1, benturan dicetak). Jalankan lagi bila `TESTER_PASSWORD` diganti. (Opsional: tambahkan perintah yang sama di akhir
 Post-deployment command yang sudah ada agar otomatis.)
 
 ## 3. Build frontend dan redeploy

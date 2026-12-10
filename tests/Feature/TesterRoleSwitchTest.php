@@ -149,12 +149,193 @@ class TesterRoleSwitchTest extends TestCase
         $this->actingAs($tester)->post(route('tester.switch', 'admin'))->assertRedirect();
         $this->assertSame('admin', auth()->user()->role);
 
-        // Izin dicabut di tengah sesi: perpindahan berikutnya ditolak dan kembali mengakhiri sesi.
+        // Izin dicabut di tengah sesi: request berikutnya (apa pun, termasuk perpindahan) mengakhiri sesi uji.
         $tester->forceFill(['tester_kind' => null])->save();
-        $this->post(route('tester.switch', 'pimpinan'))->assertForbidden();
-        $this->assertSame('admin', auth()->user()->role, 'peran tidak berubah setelah penolakan');
+        $this->post(route('tester.switch', 'pimpinan'))->assertRedirect(route('login'));
+        $this->assertGuest();
 
         $this->post(route('tester.return'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    /** Penguji berizin membuka sesi sebagai Administrator, lalu halaman admin biasa terbuka. */
+    private function becomeAdminPersona(User $tester): void
+    {
+        $this->actingAs($tester)->post(route('tester.switch', 'admin'))->assertRedirect(route('dashboard'));
+        $this->assertSame('admin', auth()->user()->role);
+        $this->get('/admin')->assertOk();
+    }
+
+    private function assertSessionEnded(): void
+    {
+        // Akses admin langsung hilang, sesi berakhir, dan tidak ada identitas yang tersisa.
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+        $this->assertNull(session(TesterAccess::SESSION_ORIGIN));
+        $this->get('/admin')->assertRedirect(route('login'));
+    }
+
+    public function test_persona_admin_loses_admin_pages_when_tester_permission_is_revoked(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+
+        $tester->forceFill(['tester_kind' => null])->save();
+
+        $this->assertSessionEnded();
+    }
+
+    public function test_persona_admin_loses_admin_pages_when_tester_account_is_deactivated(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+
+        $tester->forceFill(['is_active' => false])->save();
+
+        $this->assertSessionEnded();
+    }
+
+    public function test_persona_admin_loses_admin_pages_when_feature_is_switched_off(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+
+        config(['tester.enabled' => false]);
+
+        $this->assertSessionEnded();
+    }
+
+    public function test_persona_admin_loses_admin_pages_when_tester_account_is_deleted(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+
+        $tester->delete();
+
+        $this->assertSessionEnded();
+    }
+
+    public function test_persona_session_ended_for_json_requests_with_401(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+        $tester->forceFill(['tester_kind' => null])->save();
+
+        $this->getJson('/admin')->assertStatus(401);
+        $this->assertGuest();
+    }
+
+    public function test_persona_session_is_rejected_when_persona_account_was_changed_outside_the_switch(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+
+        // Persona peserta dinaikkan menjadi admin di luar jalur ganti peran: tidak boleh dipercaya.
+        $this->actingAs($tester)->post(route('tester.switch', 'peserta'))->assertRedirect();
+        auth()->user()->forceFill(['role' => 'admin'])->save();
+
+        $this->assertSessionEnded();
+    }
+
+    public function test_persona_identity_without_valid_session_markers_is_rejected(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $access = app(TesterAccess::class);
+        $adminPersona = $access->ensurePersona('admin');
+        $ordinary = $this->regularUser('admin');
+
+        // Tanpa penanda sesi sama sekali.
+        $this->actingAs($adminPersona)->get('/admin')->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Asal dipalsukan: id akun biasa bukan penguji.
+        $this->actingAs($adminPersona)
+            ->withSession([TesterAccess::SESSION_PERSONA => 'admin', TesterAccess::SESSION_ORIGIN => $ordinary->id])
+            ->get('/admin')->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Penanda anonim dipalsukan di luar local/testing (sekalipun konfigurasi anonim keliru aktif).
+        config(['tester.anonymous' => true]);
+        $this->actingAs($adminPersona)
+            ->withSession([TesterAccess::SESSION_PERSONA => 'admin', TesterAccess::SESSION_ANONYMOUS => true])
+            ->get('/admin')->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Penanda peran tidak cocok dengan akun yang dipakai.
+        $this->actingAs($adminPersona)
+            ->withSession([TesterAccess::SESSION_PERSONA => 'pimpinan', TesterAccess::SESSION_ORIGIN => $tester->id])
+            ->get('/admin')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_valid_persona_session_keeps_working_on_every_request(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->becomeAdminPersona($tester);
+
+        // Beberapa request berturut-turut: sesi tetap sah selama penguji berizin.
+        $this->get('/admin')->assertOk();
+        $this->get('/admin')->assertOk();
+        $this->assertSame('persona', auth()->user()->tester_kind);
+    }
+
+    public function test_anonymous_access_is_impossible_in_production_even_if_flag_is_wrongly_enabled(): void
+    {
+        // Konfigurasi keliru: anonim dinyalakan di production.
+        $this->stagingMode(['tester.anonymous' => true]);
+        $this->assertFalse(app(TesterAccess::class)->anonymousAllowed());
+
+        foreach (array_keys(config('tester.personas')) as $role) {
+            $this->post(route('tester.switch', $role))->assertForbidden();
+            $this->assertGuest();
+        }
+        $this->post(route('auth.sso.mock'))->assertForbidden();
+        $this->post(route('auth.google.mock'))->assertForbidden();
+        $this->assertGuest();
+
+        // Tombol tetap terkunci bagi pengunjung.
+        $html = $this->get('/login')->assertOk()->getContent();
+        $this->assertSame(10, preg_match_all('#<form[^>]+/tester/switch/[^>]*>(.*?)</form>#s', $html, $forms), '5 peran x 2 kelompok');
+        foreach ($forms[1] as $form) {
+            $this->assertMatchesRegularExpression('/<button[^>]*\sdisabled/', $form, 'tombol akses cepat terkunci bagi pengunjung');
+        }
+
+        // Penguji berizin tetap dapat memakai kelima peran pada konfigurasi yang sama.
+        $tester = $this->makeTester();
+        $this->actingAs($tester);
+        foreach (array_keys(config('tester.personas')) as $role) {
+            $this->post(route('tester.switch', $role))->assertRedirect(route('dashboard'));
+            $this->assertSame('persona', auth()->user()->tester_kind);
+        }
+    }
+
+    public function test_anonymous_flag_cannot_enable_anything_when_feature_is_otherwise_off_in_production(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $this->app['env'] = 'production';
+        config(['app.debug' => false, 'tester.enabled' => null, 'tester.anonymous' => true, 'tester.mock_sso' => null]);
+
+        $this->assertFalse(app(TesterAccess::class)->anonymousAllowed());
+        $this->post(route('tester.switch', 'admin'))->assertNotFound();
+        $this->assertGuest();
+    }
+
+    public function test_local_anonymous_access_can_only_be_turned_off_by_configuration(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $this->app['env'] = 'local';
+        config(['tester.enabled' => null, 'tester.anonymous' => false]);
+
+        $this->assertFalse(app(TesterAccess::class)->anonymousAllowed());
+        $this->post(route('tester.switch', 'admin'))->assertForbidden();
         $this->assertGuest();
     }
 
@@ -254,6 +435,109 @@ class TesterRoleSwitchTest extends TestCase
         $this->assertStringNotContainsString(self::TESTER_PASSWORD, $html);
         $this->assertStringNotContainsString($tester->email, $html);
         $this->assertDoesNotMatchRegularExpression('/type="hidden"[^>]+name="password"/i', $html);
+    }
+
+    private function personaCount(): int
+    {
+        return User::where('tester_kind', 'persona')->count();
+    }
+
+    /** Akun biasa yang memegang email tertentu (mis. email persona), untuk menguji benturan identitas. */
+    private function accountOwning(string $email, string $role = 'admin'): User
+    {
+        $user = new User;
+        $user->forceFill([
+            'name' => 'Pemilik Email '.$email, 'email' => $email, 'password' => 'Pemilik-Uji-2026-ok',
+            'role' => $role, 'is_active' => true,
+        ])->save();
+
+        return $user;
+    }
+
+    public function test_provision_stops_without_any_change_when_a_persona_email_is_owned_by_a_regular_account(): void
+    {
+        $this->stagingMode(['tester.email' => 'penguji-bentrok@staging.invalid', 'tester.password' => 'Rahasia-Penguji-2026!']);
+        // Benturan pada persona TERAKHIR: dulu empat akun peran sempat dibuat sebelum gagal.
+        $owner = $this->accountOwning('persona-pimpinan@tester.invalid', 'admin');
+        $before = User::count();
+        $snapshot = $owner->fresh()->getAttributes();
+
+        $this->assertSame(1, Artisan::call('lms:tester-provision'));
+        $out = Artisan::output();
+
+        $this->assertStringContainsString('persona-pimpinan@tester.invalid', $out);
+        $this->assertStringContainsString('DIHENTIKAN', $out);
+        $this->assertStringNotContainsString('Rahasia-Penguji-2026!', $out);
+        $this->assertSame($before, User::count(), 'tidak ada akun dibuat');
+        $this->assertSame(0, $this->personaCount(), 'tidak ada perubahan parsial (akun peran lain tidak dibuat)');
+        $this->assertDatabaseMissing('users', ['email' => 'penguji-bentrok@staging.invalid']);
+        $this->assertSame($snapshot, $owner->fresh()->getAttributes(), 'akun pemilik email tidak berubah sama sekali');
+    }
+
+    public function test_provision_detects_email_conflict_regardless_of_letter_case(): void
+    {
+        $this->stagingMode();
+        $owner = $this->accountOwning('Persona-Admin@Tester.Invalid', 'admin');
+        $snapshot = $owner->fresh()->getAttributes();
+
+        $this->assertSame(1, Artisan::call('lms:tester-provision', ['--personas-only' => true]));
+        $this->assertSame(0, $this->personaCount());
+        $this->assertSame($snapshot, $owner->fresh()->getAttributes());
+    }
+
+    public function test_provision_stops_without_partial_changes_when_tester_email_is_owned_by_a_regular_account(): void
+    {
+        $owner = $this->accountOwning('dipakai-orang-lain@staging.invalid', 'admin');
+        $this->stagingMode(['tester.email' => $owner->email, 'tester.password' => 'Rahasia-Penguji-2026!']);
+        $snapshot = $owner->fresh()->getAttributes();
+        $before = User::count();
+
+        $this->assertSame(1, Artisan::call('lms:tester-provision'));
+
+        $this->assertSame(0, $this->personaCount(), 'akun peran tidak dibuat sebagian sebelum gagal');
+        $this->assertSame($before, User::count());
+        $this->assertSame($snapshot, $owner->fresh()->getAttributes());
+        $this->assertNull($owner->fresh()->tester_kind);
+    }
+
+    public function test_provision_rejects_tester_email_equal_to_a_persona_email_without_changes(): void
+    {
+        $this->stagingMode(['tester.email' => 'persona-admin@tester.invalid', 'tester.password' => 'Rahasia-Penguji-2026!']);
+        $before = User::count();
+
+        $this->assertSame(1, Artisan::call('lms:tester-provision'));
+
+        $this->assertSame($before, User::count());
+        $this->assertSame(0, $this->personaCount());
+    }
+
+    public function test_provision_validates_credentials_before_writing_anything(): void
+    {
+        $before = User::count();
+        $this->stagingMode(['tester.email' => 'penguji-lemah2@staging.invalid', 'tester.password' => 'pendek']);
+
+        $this->assertSame(1, Artisan::call('lms:tester-provision'));
+
+        $this->assertSame($before, User::count(), 'masukan tidak valid tidak boleh meninggalkan akun peran sebagian');
+        $this->assertSame(0, $this->personaCount());
+    }
+
+    public function test_role_switch_refuses_when_persona_email_is_owned_by_a_regular_account_and_changes_nothing(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $owner = $this->accountOwning('persona-trainer@tester.invalid', 'instructor');
+        $snapshot = $owner->fresh()->getAttributes();
+
+        $this->actingAs($tester)->post(route('tester.switch', 'trainer'))->assertStatus(409);
+
+        $this->assertAuthenticatedAs($tester, null);
+        $this->assertSame($snapshot, $owner->fresh()->getAttributes(), 'akun pemilik email tidak diubah menjadi persona');
+        $this->assertNull($owner->fresh()->tester_kind);
+
+        // Peran lain yang tidak bentrok tetap dapat dipakai.
+        $this->post(route('tester.switch', 'pimpinan'))->assertRedirect(route('dashboard'));
+        $this->assertSame('pimpinan', auth()->user()->role);
     }
 
     public function test_provision_command_is_idempotent_and_never_prints_the_password(): void

@@ -13,7 +13,8 @@ return [
     // null = otomatis (local/testing). true/false = paksa.
     'enabled' => env('TESTER_ROLE_SWITCH'),
 
-    // Boleh dipakai pengunjung anonim? null = otomatis (hanya local/testing).
+    // Akses cepat pengunjung anonim: MUTLAK hanya local/testing (di luar itu nilai ini diabaikan).
+    // Di local/testing: null/true = aktif, false = matikan.
     'anonymous' => env('TESTER_ALLOW_ANONYMOUS'),
 
     // Simulasi SSO/Google. null = otomatis (local/testing). Di luar itu wajib true DAN penguji login.

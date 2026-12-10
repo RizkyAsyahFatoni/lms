@@ -165,6 +165,7 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Teks Tombol Login <span class="text-rose-500">*</span></label>
                         <input type="text" name="button_label" x-model="buttonLabel" required placeholder="Masuk dengan SSO ASN Daerah"
                                class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white font-semibold">
+                        <p class="text-[11px] text-slate-400 mt-1">Catatan: halaman login memakai label standar dari berkas bahasa (<code>lang/id/login.php</code>) agar sama di semua lingkungan; kolom ini hanya disimpan.</p>
                     </div>
                 </div>
 

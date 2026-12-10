@@ -38,14 +38,19 @@ class TesterAccess
         return $v === null ? app()->environment('local', 'testing') : (bool) $v;
     }
 
+    /**
+     * Akses cepat anonim: MUTLAK hanya local/testing.
+     *
+     * Di luar local/testing selalu false, apa pun nilai TESTER_ALLOW_ANONYMOUS atau TESTER_ROLE_SWITCH.
+     * Konfigurasi hanya dapat mematikannya di local/testing (false), tidak dapat menyalakannya di tempat lain.
+     */
     public function anonymousAllowed(): bool
     {
-        if (! $this->enabled()) {
+        if (! app()->environment('local', 'testing') || ! $this->enabled()) {
             return false;
         }
-        $v = config('tester.anonymous');
 
-        return $v === null ? app()->environment('local', 'testing') : (bool) $v;
+        return config('tester.anonymous') !== false;
     }
 
     public function mockSsoEnabled(): bool
@@ -110,7 +115,12 @@ class TesterAccess
         abort_if($auth === null, 403, 'Ganti peran hanya untuk penguji yang sudah login dan berizin.');
         abort_unless(isset($this->personas()[$key]), 404, 'Peran uji tidak dikenal.');
 
-        $persona = $this->ensurePersona($key);
+        try {
+            $persona = $this->ensurePersona($key);
+        } catch (TesterIdentityConflict $e) {
+            // Email persona dimiliki akun non-persona: tolak tanpa mengubah akun apa pun.
+            abort(409, 'Konflik identitas akun uji: email peran sudah dipakai akun lain. Hubungi administrator.');
+        }
         $session = $request->session();
 
         if ($auth['type'] === 'tester') {
@@ -157,6 +167,45 @@ class TesterAccess
         return null;
     }
 
+    /**
+     * Apakah sesi yang memakai identitas persona masih sah pada request ini?
+     *
+     * Diperiksa pada SETIAP request (lihat middleware ValidateTesterSession), bukan hanya saat berpindah:
+     * fitur harus aktif, akun persona aktif dan tidak diubah di luar jalur ini, peran sesuai definisi,
+     * dan asal sesi tetap sah (penguji asal masih berizin + aktif; atau anonim hanya di local/testing).
+     */
+    public function personaSessionValid(Request $request, ?User $user): bool
+    {
+        $session = $request->session();
+        $key = $session->get(self::SESSION_PERSONA);
+
+        if (! $this->enabled() || $user === null || $user->tester_kind !== 'persona' || ! (bool) $user->is_active) {
+            return false;
+        }
+        if (! $key || ! isset($this->personas()[$key])) {
+            return false;
+        }
+        // Identitas yang dipakai harus tepat akun persona milik peran yang tercatat di sesi.
+        if (strtolower((string) $user->email) !== strtolower($this->personaEmail($key)) || $user->role !== $this->personas()[$key]['role']) {
+            return false;
+        }
+
+        $originId = $session->get(self::SESSION_ORIGIN);
+        if ($originId) {
+            return $this->isValidTester(User::find($originId));
+        }
+
+        return (bool) $session->get(self::SESSION_ANONYMOUS) && $this->anonymousAllowed();
+    }
+
+    /** Akhiri sesi uji: keluar dan buang seluruh penanda sesi uji. */
+    public function endTesterSession(Request $request): void
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+
     /** Data widget peran; null bila widget tidak perlu tampil. */
     public function widget(Request $request): ?array
     {
@@ -182,7 +231,12 @@ class TesterAccess
     {
         $def = $this->personas()[$key];
         $email = $this->personaEmail($key);
-        $user = User::where('email', $email)->first();
+        $user = $this->findByEmail($email);
+
+        // Jangan pernah mengubah akun non-persona menjadi persona (peran/aktif/penanda).
+        if ($user !== null && $user->tester_kind !== 'persona') {
+            throw new TesterIdentityConflict("Email peran uji '{$email}' sudah dimiliki akun non-persona.");
+        }
 
         $attributes = [
             'name' => $def['name'],
@@ -218,12 +272,55 @@ class TesterAccess
         return 'persona-'.str_replace('_', '-', $key).'@'.config('tester.persona_domain', 'tester.invalid');
     }
 
+    /** Cari akun menurut email tanpa membedakan huruf besar/kecil (MySQL ci, SQLite cs). */
+    public function findByEmail(string $email): ?User
+    {
+        return User::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])->first();
+    }
+
+    /**
+     * Periksa benturan identitas untuk SELURUH akun yang diperlukan, tanpa menulis apa pun.
+     *
+     * - email tiap akun peran harus belum dipakai, atau dimiliki akun persona;
+     * - email penguji (bila diberikan) harus belum dipakai, atau dimiliki akun penguji,
+     *   dan tidak boleh sama dengan email akun peran.
+     *
+     * @return string[] daftar benturan (kosong = aman)
+     */
+    public function identityConflicts(?string $testerEmail = null): array
+    {
+        $conflicts = [];
+        $personaEmails = [];
+
+        foreach (array_keys($this->personas()) as $key) {
+            $email = $this->personaEmail($key);
+            $personaEmails[] = strtolower($email);
+            $owner = $this->findByEmail($email);
+            if ($owner !== null && $owner->tester_kind !== 'persona') {
+                $conflicts[] = "Email akun peran '{$email}' sudah dimiliki akun non-persona (id {$owner->id}).";
+            }
+        }
+
+        if ($testerEmail !== null && $testerEmail !== '') {
+            if (in_array(strtolower(trim($testerEmail)), $personaEmails, true)) {
+                $conflicts[] = 'TESTER_EMAIL sama dengan email salah satu akun peran.';
+            } else {
+                $owner = $this->findByEmail($testerEmail);
+                if ($owner !== null && $owner->tester_kind !== 'tester') {
+                    $conflicts[] = "TESTER_EMAIL sudah dimiliki akun non-penguji (id {$owner->id}).";
+                }
+            }
+        }
+
+        return $conflicts;
+    }
+
     /** Provisi akun penguji dari variabel lingkungan. @return array{created:bool,user:User} */
     public function provisionTester(string $email, string $password, string $name): array
     {
-        $user = User::where('email', $email)->first();
+        $user = $this->findByEmail($email);
         if ($user && $user->tester_kind !== 'tester') {
-            throw new \RuntimeException('Email TESTER_EMAIL sudah dipakai akun biasa; pilih email lain agar akun biasa tidak berubah menjadi penguji.');
+            throw new TesterIdentityConflict('Email TESTER_EMAIL sudah dipakai akun biasa; pilih email lain agar akun biasa tidak berubah menjadi penguji.');
         }
 
         $created = $user === null;

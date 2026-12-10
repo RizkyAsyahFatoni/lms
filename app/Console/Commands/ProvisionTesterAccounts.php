@@ -3,11 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Services\TesterAccess;
+use App\Services\TesterIdentityConflict;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Provisi akun penguji + lima akun peran sintetis (idempoten).
  * Kredensial penguji dibaca dari TESTER_EMAIL / TESTER_PASSWORD (Coolify), tidak pernah dicetak.
+ *
+ * Urutan sengaja: (1) validasi masukan, (2) periksa benturan identitas SELURUH akun yang diperlukan,
+ * (3) baru menulis, di dalam satu transaksi. Bila ada yang bentrok, tidak ada akun yang diubah atau dibuat.
  */
 class ProvisionTesterAccounts extends Command
 {
@@ -29,36 +34,60 @@ class ProvisionTesterAccounts extends Command
             return self::SUCCESS;
         }
 
-        foreach (array_keys($access->personas()) as $key) {
-            $p = $access->ensurePersona($key);
-            $this->line("Akun peran '{$key}' siap (id {$p->id}, role {$p->role}, tidak bisa login dengan kata sandi).");
-        }
-
-        if ($this->option('personas-only')) {
-            return self::SUCCESS;
-        }
-
+        // 1. Validasi masukan (tanpa menulis)
         $email = (string) config('tester.email');
         $password = (string) config('tester.password');
-        if ($email === '' || $password === '') {
+        $withTester = ! $this->option('personas-only') && $email !== '' && $password !== '';
+
+        if (! $this->option('personas-only') && ($email === '') !== ($password === '')) {
+            $this->warn('TESTER_EMAIL dan TESTER_PASSWORD harus diisi berpasangan: akun penguji tidak dibuat (hanya akun peran).');
+        } elseif (! $this->option('personas-only') && ! $withTester) {
             $this->warn('TESTER_EMAIL/TESTER_PASSWORD belum diisi: akun penguji tidak dibuat (hanya akun peran).');
-
-            return self::SUCCESS;
         }
-        if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
-            $this->error('TESTER_EMAIL harus berupa email valid dan TESTER_PASSWORD minimal 12 karakter.');
+        if ($withTester && (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12)) {
+            $this->error('TESTER_EMAIL harus berupa email valid dan TESTER_PASSWORD minimal 12 karakter. Tidak ada akun yang diubah.');
 
             return self::FAILURE;
         }
 
+        // 2. Benturan identitas untuk SEMUA akun yang diperlukan, sebelum perubahan apa pun
+        $conflicts = $access->identityConflicts($withTester ? $email : null);
+        if ($conflicts !== []) {
+            $this->error('Provisioning DIHENTIKAN: ada benturan identitas. Tidak ada akun yang diubah atau dibuat.');
+            foreach ($conflicts as $c) {
+                $this->line(" - {$c}");
+            }
+
+            return self::FAILURE;
+        }
+
+        // 3. Tulis dalam satu transaksi (semua atau tidak sama sekali)
         try {
-            $r = $access->provisionTester($email, $password, (string) config('tester.name'));
-        } catch (\RuntimeException $e) {
-            $this->error($e->getMessage());
+            $created = DB::transaction(function () use ($access, $withTester, $email, $password) {
+                $lines = [];
+                foreach (array_keys($access->personas()) as $key) {
+                    $p = $access->ensurePersona($key);
+                    $lines[] = "Akun peran '{$key}' siap (id {$p->id}, role {$p->role}, tidak bisa login dengan kata sandi).";
+                }
+                $tester = null;
+                if ($withTester) {
+                    $tester = $access->provisionTester($email, $password, (string) config('tester.name'));
+                }
+
+                return ['lines' => $lines, 'tester' => $tester];
+            });
+        } catch (TesterIdentityConflict $e) {
+            $this->error('Provisioning DIBATALKAN (transaksi di-rollback): '.$e->getMessage());
 
             return self::FAILURE;
         }
-        $this->info(($r['created'] ? 'Akun penguji dibuat' : 'Akun penguji diperbarui').' (id '.$r['user']->id.'). Kredensial tidak dicetak.');
+
+        foreach ($created['lines'] as $line) {
+            $this->line($line);
+        }
+        if ($created['tester'] !== null) {
+            $this->info(($created['tester']['created'] ? 'Akun penguji dibuat' : 'Akun penguji diperbarui').' (id '.$created['tester']['user']->id.'). Kredensial tidak dicetak.');
+        }
 
         return self::SUCCESS;
     }

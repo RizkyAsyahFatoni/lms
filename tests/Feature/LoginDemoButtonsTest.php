@@ -155,20 +155,72 @@ class LoginDemoButtonsTest extends TestCase
         }
     }
 
-    public function test_login_labels_come_from_settings_so_data_sync_makes_both_environments_match(): void
+    /** Label tombol SSO/Google yang tampil pada HTML login (teks di dalam <span> tautan tombol). */
+    private function renderedButtonLabels(string $html): array
     {
-        $this->stagingMode();
-        $html = $this->loginHtml();
-        $sso = \App\Models\SsoSetting::getSettings()->button_label;
-        $google = \App\Models\GoogleSetting::getSettings()->button_label;
-        $app = \App\Models\AppSetting::getSettings();
+        preg_match('#/auth/sso/redirect"[^>]*>.*?<span>(.*?)</span>#s', $html, $sso);
+        preg_match('#/auth/google/redirect"[^>]*>.*?<span>(.*?)</span>#s', $html, $google);
 
-        $this->assertStringContainsString(e($sso), $html);
-        $this->assertStringContainsString(e($google), $html);
-        $this->assertStringContainsString(e($app->app_name), $html);
-        if ($app->logo_path) {
-            $this->assertStringContainsString($app->logo_url, $html);
+        return ['sso' => $sso[1] ?? null, 'google' => $google[1] ?? null];
+    }
+
+    public function test_login_button_labels_come_from_tracked_lang_files_not_the_database(): void
+    {
+        $sso = trans('login.sso_button', [], 'id');
+        $google = trans('login.google_button', [], 'id');
+        $this->assertNotSame('login.sso_button', $sso, 'berkas bahasa ada dan terbaca');
+        $this->assertNotSame('login.google_button', $google);
+
+        // Dua lingkungan dengan nilai button_label database yang sengaja berbeda.
+        $environments = [
+            'lokal' => ['mode' => 'localMode', 'sso' => 'LABEL-SSO-DB-LOKAL', 'google' => 'LABEL-GOOGLE-DB-LOKAL', 'name' => 'Instansi Lokal'],
+            'vps' => ['mode' => 'stagingMode', 'sso' => 'LABEL-SSO-DB-VPS', 'google' => 'LABEL-GOOGLE-DB-VPS', 'name' => 'Instansi VPS'],
+        ];
+
+        $rendered = [];
+        foreach ($environments as $label => $env) {
+            \App\Models\SsoSetting::getSettings()->update(['button_label' => $env['sso']]);
+            \App\Models\GoogleSetting::getSettings()->update(['button_label' => $env['google'], 'is_active' => true]);
+            \App\Models\AppSetting::getSettings()->update(['app_name' => $env['name']]);
+
+            $this->{$env['mode']}();
+            $html = $this->loginHtml();
+
+            $this->assertStringNotContainsString($env['sso'], $html, "{$label}: label SSO dari database tidak boleh dirender");
+            $this->assertStringNotContainsString($env['google'], $html, "{$label}: label Google dari database tidak boleh dirender");
+            $rendered[$label] = $this->renderedButtonLabels($html);
+            $this->assertSame(e($sso), $rendered[$label]['sso'], "{$label}: label SSO standar");
+            $this->assertSame(e($google), $rendered[$label]['google'], "{$label}: label Google standar");
+
+            // Branding instansi tetap dari database masing-masing lingkungan.
+            $this->assertStringContainsString(e($env['name']), $html, "{$label}: nama instansi dari database");
         }
+
+        $this->assertSame($rendered['lokal'], $rendered['vps'], 'label yang dirender identik meski button_label database berbeda');
+    }
+
+    public function test_login_button_labels_do_not_depend_on_the_app_locale(): void
+    {
+        $this->localMode();
+        \App\Models\GoogleSetting::getSettings()->update(['is_active' => true]);
+
+        app()->setLocale('id');
+        $id = $this->renderedButtonLabels($this->loginHtml());
+        app()->setLocale('en');
+        $en = $this->renderedButtonLabels($this->loginHtml());
+
+        $this->assertNotNull($id['sso']);
+        $this->assertSame($id, $en, 'APP_LOCALE yang berbeda antarlingkungan tidak mengubah label');
+    }
+
+    public function test_connection_flags_stay_in_the_database_per_environment(): void
+    {
+        $this->localMode();
+        \App\Models\GoogleSetting::getSettings()->update(['is_active' => false]);
+        $this->assertNull($this->renderedButtonLabels($this->loginHtml())['google'], 'Google nonaktif di database => tombol tidak tampil');
+
+        \App\Models\GoogleSetting::getSettings()->update(['is_active' => true]);
+        $this->assertNotNull($this->renderedButtonLabels($this->loginHtml())['google']);
     }
 
     private function quickAccessSegment(string $html): string

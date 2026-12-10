@@ -19,7 +19,9 @@ class GoogleAuthAndApiIntegrationTest extends TestCase
 
         $response = $this->get('/login');
         $response->assertStatus(200);
-        $response->assertSee('Masuk dengan Akun Google Resmi', false);
+        // Label tombol memakai berkas bahasa (sama di semua lingkungan); button_label database tidak dirender.
+        $response->assertSee(e(trans('login.google_button', [], 'id')), false);
+        $response->assertDontSee('Masuk dengan Akun Google Resmi', false);
         $response->assertSee(route('auth.google.redirect'));
     }
 
