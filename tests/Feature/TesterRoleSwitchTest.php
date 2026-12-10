@@ -16,6 +16,14 @@ class TesterRoleSwitchTest extends TestCase
 {
     private const TESTER_PASSWORD = 'Penguji-Uji-2026-xyz';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Tes tidak boleh bergantung pada akun peran yang mungkin sudah dibuat di database lokal/VPS
+        // (mis. lewat akses cepat). Dihapus di dalam transaksi tes, sehingga dibatalkan saat tes selesai.
+        User::where('tester_kind', 'persona')->delete();
+    }
+
     /** Staging: APP_ENV=production, APP_DEBUG=false. Mode "production" membuat CSRF aktif; dimatikan kecuali $csrf=true. */
     private function stagingMode(array $extra = [], bool $csrf = false): void
     {
@@ -538,6 +546,186 @@ class TesterRoleSwitchTest extends TestCase
         // Peran lain yang tidak bentrok tetap dapat dipakai.
         $this->post(route('tester.switch', 'pimpinan'))->assertRedirect(route('dashboard'));
         $this->assertSame('pimpinan', auth()->user()->role);
+    }
+
+    /** Seluruh isi tabel users (semua kolom) untuk membuktikan tidak ada perubahan. */
+    private function usersSnapshot(): array
+    {
+        return User::orderBy('id')->get()->map(fn (User $u) => $u->getAttributes())->all();
+    }
+
+    /** @return array{0: array, 1: mixed, 2: mixed} snapshot users, asal sesi, persona sesi */
+    private function stateBeforeSwitchAttempt(): array
+    {
+        return [$this->usersSnapshot(), session(TesterAccess::SESSION_ORIGIN), session(TesterAccess::SESSION_PERSONA)];
+    }
+
+    public function test_switch_refuses_an_existing_inactive_persona_and_changes_nothing(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $persona = app(TesterAccess::class)->ensurePersona('trainer');
+        $persona->forceFill(['is_active' => false])->save();
+        $usersBefore = $this->usersSnapshot();
+
+        $this->actingAs($tester)->post(route('tester.switch', 'trainer'))->assertStatus(409);
+
+        $this->assertAuthenticatedAs($tester, null);
+        $this->assertNull(session(TesterAccess::SESSION_ORIGIN));
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+        $this->assertSame($usersBefore, $this->usersSnapshot(), 'persona nonaktif tidak diaktifkan ulang dan tidak ada akun yang berubah');
+        $this->assertFalse((bool) $persona->fresh()->is_active);
+    }
+
+    public function test_switch_refuses_an_existing_persona_whose_role_differs_from_the_definition(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $persona = app(TesterAccess::class)->ensurePersona('trainer');
+        $persona->forceFill(['role' => 'admin'])->save();
+        $usersBefore = $this->usersSnapshot();
+
+        $this->actingAs($tester)->post(route('tester.switch', 'trainer'))->assertStatus(409);
+
+        $this->assertAuthenticatedAs($tester, null);
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+        $this->assertSame($usersBefore, $this->usersSnapshot(), 'peran persona tidak dikembalikan otomatis dan tidak ada akun yang berubah');
+        $this->assertSame('admin', $persona->fresh()->role);
+    }
+
+    public function test_rejected_switch_keeps_the_current_persona_session_identity(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->actingAs($tester)->post(route('tester.switch', 'admin'))->assertRedirect(route('dashboard'));
+        $current = auth()->user();
+
+        $broken = app(TesterAccess::class)->ensurePersona('pimpinan');
+        $broken->forceFill(['is_active' => false])->save();
+        [$usersBefore, $originBefore, $personaBefore] = $this->stateBeforeSwitchAttempt();
+
+        $this->post(route('tester.switch', 'pimpinan'))->assertStatus(409);
+
+        $this->assertAuthenticatedAs($current, null);
+        $this->assertSame($originBefore, session(TesterAccess::SESSION_ORIGIN));
+        $this->assertSame($tester->id, session(TesterAccess::SESSION_ORIGIN), 'identitas penguji asal tetap');
+        $this->assertSame($personaBefore, session(TesterAccess::SESSION_PERSONA));
+        $this->assertSame('admin', session(TesterAccess::SESSION_PERSONA));
+        $this->assertSame($usersBefore, $this->usersSnapshot());
+        // Sesi Administrator yang sah tetap berfungsi dan peran lain yang sehat tetap dapat dipilih.
+        $this->get('/admin')->assertOk();
+        $this->post(route('tester.switch', 'peserta'))->assertRedirect(route('dashboard'));
+    }
+
+    public function test_valid_existing_persona_is_used_as_is_without_being_rewritten(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $persona = app(TesterAccess::class)->ensurePersona('trainer');
+        // Status trainer tidak dipaksa kembali ke 'approved': akun yang sudah ada dipertahankan apa adanya.
+        $persona->forceFill(['trainer_status' => 'pending', 'name' => 'Nama Diubah Operator'])->save();
+        $before = $persona->fresh()->getAttributes();
+
+        $this->actingAs($tester)->post(route('tester.switch', 'trainer'))->assertRedirect(route('dashboard'));
+
+        $this->assertSame($persona->id, auth()->id());
+        $this->assertSame($before, $persona->fresh()->getAttributes());
+        $this->assertSame('pending', $persona->fresh()->trainer_status);
+        $this->assertSame('Nama Diubah Operator', $persona->fresh()->name);
+    }
+
+    public function test_missing_persona_is_still_created_on_first_switch(): void
+    {
+        $this->stagingMode();
+        $tester = $this->makeTester();
+        $this->assertDatabaseMissing('users', ['email' => 'persona-trainer@tester.invalid']);
+
+        $this->actingAs($tester)->post(route('tester.switch', 'trainer'))->assertRedirect(route('dashboard'));
+
+        $created = User::where('email', 'persona-trainer@tester.invalid')->firstOrFail();
+        $this->assertSame('persona', $created->tester_kind);
+        $this->assertSame('narasumber', $created->role);
+        $this->assertSame('approved', $created->trainer_status);
+        $this->assertTrue((bool) $created->is_active);
+        $this->assertSame($created->id, auth()->id());
+    }
+
+    public function test_provision_stops_without_changes_when_an_existing_persona_is_inactive_or_has_a_different_role(): void
+    {
+        $this->stagingMode();
+        $this->assertSame(0, Artisan::call('lms:tester-provision', ['--personas-only' => true]));
+
+        foreach ([['is_active' => false], ['role' => 'admin']] as $drift) {
+            $persona = User::where('email', 'persona-trainer@tester.invalid')->firstOrFail();
+            $persona->forceFill($drift)->save();
+            $before = $this->usersSnapshot();
+
+            $this->assertSame(1, Artisan::call('lms:tester-provision', ['--personas-only' => true]));
+            $this->assertStringContainsString('persona-trainer@tester.invalid', Artisan::output());
+            $this->assertSame($before, $this->usersSnapshot(), 'provisioning tidak memperbaiki/menimpa persona secara diam-diam');
+
+            // pulihkan untuk iterasi berikutnya
+            $persona->forceFill(['is_active' => true, 'role' => 'narasumber'])->save();
+        }
+    }
+
+    public function test_provision_with_only_one_of_email_or_password_fails_before_any_write(): void
+    {
+        foreach ([
+            'hanya email' => ['tester.email' => 'penguji-setengah@staging.invalid', 'tester.password' => ''],
+            'hanya email (null)' => ['tester.email' => 'penguji-setengah@staging.invalid', 'tester.password' => null],
+            'hanya password' => ['tester.email' => '', 'tester.password' => 'Rahasia-Penguji-2026!'],
+            'hanya password (null)' => ['tester.email' => null, 'tester.password' => 'Rahasia-Penguji-2026!'],
+        ] as $label => $input) {
+            $this->stagingMode($input);
+            $before = $this->usersSnapshot();
+            $count = User::count();
+
+            $this->assertSame(1, Artisan::call('lms:tester-provision'), $label);
+            $out = Artisan::output();
+
+            $this->assertStringNotContainsString('Rahasia-Penguji-2026!', $out, $label);
+            $this->assertSame($count, User::count(), "{$label}: jumlah akun sama");
+            $this->assertSame($before, $this->usersSnapshot(), "{$label}: isi akun sama");
+            $this->assertSame(0, $this->personaCount(), "{$label}: akun peran tidak dibuat sebagian");
+        }
+    }
+
+    public function test_partial_input_does_not_touch_existing_accounts_either(): void
+    {
+        $this->stagingMode();
+        $this->assertSame(0, Artisan::call('lms:tester-provision', ['--personas-only' => true]));
+        $this->assertSame(5, $this->personaCount());
+        $before = $this->usersSnapshot();
+
+        foreach ([['tester.email' => 'x@staging.invalid', 'tester.password' => ''], ['tester.email' => '', 'tester.password' => 'Rahasia-Penguji-2026!']] as $input) {
+            config($input);
+            $this->assertSame(1, Artisan::call('lms:tester-provision'));
+            $this->assertSame($before, $this->usersSnapshot());
+        }
+    }
+
+    public function test_personas_only_option_ignores_the_tester_variables_even_when_partial(): void
+    {
+        foreach ([['tester.email' => 'penguji-setengah@staging.invalid', 'tester.password' => ''], ['tester.email' => '', 'tester.password' => 'Rahasia-Penguji-2026!']] as $input) {
+            $this->stagingMode($input);
+
+            $this->assertSame(0, Artisan::call('lms:tester-provision', ['--personas-only' => true]));
+            $this->assertSame(5, $this->personaCount());
+            $this->assertDatabaseMissing('users', ['email' => 'penguji-setengah@staging.invalid']);
+            $this->assertStringNotContainsString('Rahasia-Penguji-2026!', Artisan::output());
+        }
+    }
+
+    public function test_provision_with_both_variables_empty_still_creates_personas_only(): void
+    {
+        $this->stagingMode(['tester.email' => '', 'tester.password' => '']);
+        $testers = User::where('tester_kind', 'tester')->count();
+
+        $this->assertSame(0, Artisan::call('lms:tester-provision'));
+
+        $this->assertSame(5, $this->personaCount());
+        $this->assertSame($testers, User::where('tester_kind', 'tester')->count(), 'akun penguji tidak dibuat');
     }
 
     public function test_provision_command_is_idempotent_and_never_prints_the_password(): void

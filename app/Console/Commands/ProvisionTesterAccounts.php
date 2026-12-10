@@ -35,14 +35,23 @@ class ProvisionTesterAccounts extends Command
         }
 
         // 1. Validasi masukan (tanpa menulis)
-        $email = (string) config('tester.email');
+        $email = trim((string) config('tester.email'));
         $password = (string) config('tester.password');
-        $withTester = ! $this->option('personas-only') && $email !== '' && $password !== '';
+        $personasOnly = (bool) $this->option('personas-only');
+        $withTester = false;
 
-        if (! $this->option('personas-only') && ($email === '') !== ($password === '')) {
-            $this->warn('TESTER_EMAIL dan TESTER_PASSWORD harus diisi berpasangan: akun penguji tidak dibuat (hanya akun peran).');
-        } elseif (! $this->option('personas-only') && ! $withTester) {
-            $this->warn('TESTER_EMAIL/TESTER_PASSWORD belum diisi: akun penguji tidak dibuat (hanya akun peran).');
+        if (! $personasOnly) {
+            // Tepat satu terisi = konfigurasi setengah jadi: hentikan sebelum ada penulisan.
+            if (($email === '') !== ($password === '')) {
+                $missing = $email === '' ? 'TESTER_EMAIL' : 'TESTER_PASSWORD';
+                $this->error("{$missing} belum diisi padahal pasangannya terisi. Isi keduanya, atau kosongkan keduanya, atau gunakan --personas-only. Tidak ada akun yang diubah.");
+
+                return self::FAILURE;
+            }
+            $withTester = $email !== '';
+            if (! $withTester) {
+                $this->warn('TESTER_EMAIL/TESTER_PASSWORD belum diisi: akun penguji tidak dibuat (hanya akun peran).');
+            }
         }
         if ($withTester && (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12)) {
             $this->error('TESTER_EMAIL harus berupa email valid dan TESTER_PASSWORD minimal 12 karakter. Tidak ada akun yang diubah.');

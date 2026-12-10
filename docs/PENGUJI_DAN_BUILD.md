@@ -65,7 +65,11 @@ php artisan lms:tester-provision
 Perintah ini idempoten: membuat/memperbarui akun penguji dari variabel di atas dan menyiapkan kelima akun
 peran. Sebelum menulis apa pun ia memeriksa benturan identitas untuk **seluruh** akun yang diperlukan; bila email
 akun peran (`persona-*@tester.invalid`) atau `TESTER_EMAIL` sudah dimiliki akun biasa, provisioning dihentikan tanpa
-mengubah atau membuat akun apa pun (kode keluar 1, benturan dicetak). Jalankan lagi bila `TESTER_PASSWORD` diganti. (Opsional: tambahkan perintah yang sama di akhir
+mengubah atau membuat akun apa pun (kode keluar 1, benturan dicetak).
+Persona yang sudah ada **tidak diubah** (status dan peran dipertahankan): bila nonaktif atau perannya berbeda dari definisi,
+ganti peran ditolak (409) dan provisioning dihentikan sampai operator memperbaikinya sendiri. Bila hanya salah satu dari
+`TESTER_EMAIL`/`TESTER_PASSWORD` terisi, perintah gagal sebelum menulis apa pun (isi keduanya, kosongkan keduanya, atau pakai
+`--personas-only`). Jalankan lagi bila `TESTER_PASSWORD` diganti. (Opsional: tambahkan perintah yang sama di akhir
 Post-deployment command yang sudah ada agar otomatis.)
 
 ## 3. Build frontend dan redeploy

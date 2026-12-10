@@ -117,6 +117,10 @@ class TesterAccess
 
         try {
             $persona = $this->ensurePersona($key);
+        } catch (TesterPersonaInvalid $e) {
+            // Persona sudah ada tetapi nonaktif / perannya tidak sesuai definisi: tolak tanpa mengubah akun
+            // maupun identitas sesi penguji (pemeriksaan terjadi sebelum Auth/sesi disentuh).
+            abort(409, 'Akun peran uji tidak sesuai definisi (nonaktif atau perannya berbeda). Hubungi administrator.');
         } catch (TesterIdentityConflict $e) {
             // Email persona dimiliki akun non-persona: tolak tanpa mengubah akun apa pun.
             abort(409, 'Konflik identitas akun uji: email peran sudah dipakai akun lain. Hubungi administrator.');
@@ -227,6 +231,12 @@ class TesterAccess
         ];
     }
 
+    /**
+     * Ambil akun persona; buat baru bila belum ada.
+     *
+     * Persona yang SUDAH ada tidak pernah diubah di sini: status dan perannya dipertahankan apa adanya.
+     * Bila nonaktif atau perannya berbeda dari definisi, ditolak (TesterPersonaInvalid) tanpa menulis apa pun.
+     */
     public function ensurePersona(string $key): User
     {
         $def = $this->personas()[$key];
@@ -236,6 +246,14 @@ class TesterAccess
         // Jangan pernah mengubah akun non-persona menjadi persona (peran/aktif/penanda).
         if ($user !== null && $user->tester_kind !== 'persona') {
             throw new TesterIdentityConflict("Email peran uji '{$email}' sudah dimiliki akun non-persona.");
+        }
+
+        if ($user !== null) {
+            if ($problem = $this->personaDefinitionProblem($user, $def)) {
+                throw new TesterPersonaInvalid("Akun peran uji '{$email}' {$problem}.");
+            }
+
+            return $user;
         }
 
         $attributes = [
@@ -248,23 +266,29 @@ class TesterAccess
             $attributes['trainer_status'] = 'approved';
         }
 
-        if ($user === null) {
-            $user = new User;
-            $user->forceFill($attributes + [
-                'email' => $email,
-                // Password acak ter-hash; tidak diketahui siapa pun dan tidak pernah dicetak.
-                'password' => Str::random(64),
-                'opd_name' => 'Dinas Uji Coba (Sintetis)',
-                'headline' => 'Akun peran sintetis untuk pengujian',
-            ])->save();
-
-            return $user;
-        }
-
-        // Pulihkan bila diubah di luar jalur ini (peran/aktif/penanda), tanpa menyentuh password.
-        $user->forceFill($attributes)->save();
+        $user = new User;
+        $user->forceFill($attributes + [
+            'email' => $email,
+            // Password acak ter-hash; tidak diketahui siapa pun dan tidak pernah dicetak.
+            'password' => Str::random(64),
+            'opd_name' => 'Dinas Uji Coba (Sintetis)',
+            'headline' => 'Akun peran sintetis untuk pengujian',
+        ])->save();
 
         return $user;
+    }
+
+    /** Alasan persona tidak sesuai definisi (null = sesuai). */
+    private function personaDefinitionProblem(User $persona, array $def): ?string
+    {
+        if (! (bool) $persona->is_active) {
+            return 'nonaktif';
+        }
+        if ($persona->role !== $def['role']) {
+            return "memiliki peran '{$persona->role}', seharusnya '{$def['role']}'";
+        }
+
+        return null;
     }
 
     public function personaEmail(string $key): string
@@ -298,6 +322,9 @@ class TesterAccess
             $owner = $this->findByEmail($email);
             if ($owner !== null && $owner->tester_kind !== 'persona') {
                 $conflicts[] = "Email akun peran '{$email}' sudah dimiliki akun non-persona (id {$owner->id}).";
+            } elseif ($owner !== null && ($problem = $this->personaDefinitionProblem($owner, $this->personas()[$key]))) {
+                // Persona yang sudah ada tidak diperbaiki otomatis; operator harus memperbaikinya secara sadar.
+                $conflicts[] = "Akun peran '{$email}' (id {$owner->id}) {$problem}; perbaiki manual sebelum provisioning.";
             }
         }
 
