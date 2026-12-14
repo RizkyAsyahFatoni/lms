@@ -699,28 +699,28 @@
             <x-tester.switcher />
             
             <!-- Sticky Admin Top Header Bar -->
-            <header class="h-16 px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 flex items-center justify-between shadow-2xs">
-                <div class="flex items-center gap-3">
+            <header class="h-16 px-3 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 flex items-center justify-between gap-2 shadow-2xs">
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                     <!-- Mobile Sidebar Toggle Button -->
                     <button @click="sidebarOpen = true" 
                             type="button" 
-                            class="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
+                            class="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
 
                     <!-- Breadcrumbs Slot or Default Breadcrumbs -->
-                    <nav class="flex items-center gap-2 text-xs text-slate-500">
-                        <a href="{{ route('admin.dashboard') }}" class="font-bold text-slate-700 hover:text-brand-600 flex items-center gap-1.5">
+                    <nav class="flex items-center gap-1.5 sm:gap-2 text-xs text-slate-500 min-w-0">
+                        <a href="{{ route('admin.dashboard') }}" class="font-bold text-slate-700 hover:text-brand-600 flex items-center gap-1.5 shrink-0">
                             <span class="w-2 h-2 rounded-full bg-brand-500"></span>
                             Admin
                         </a>
-                        <span>/</span>
-                        <span class="text-slate-900 font-semibold truncate">@yield('page_title', 'Workspace')</span>
+                        <span class="hidden sm:inline">/</span>
+                        <span class="hidden sm:inline text-slate-900 font-semibold truncate">@yield('page_title', 'Workspace')</span>
                     </nav>
                 </div>
 
                 <!-- Right Header Actions: Status & Quick Controls -->
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
 
                     <!-- Notification Bell & Badge Verifikasi (Data ASN & JP Eksternal) -->
                     @if(($totalPendingVerifications ?? 0) > 0)
@@ -755,6 +755,8 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                         SISTEM NORMAL
                     </span>
+
+                    <x-tester.header-dropdown />
 
                     <a href="{{ route('admin.courses.create') }}" 
                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-brand-700 transition shadow-sm">

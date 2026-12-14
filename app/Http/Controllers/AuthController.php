@@ -55,7 +55,8 @@ class AuthController extends Controller
             ActivityLog::record('login', 'Pengguna berhasil login ke sistem', $user->id);
 
             $request->session()->regenerate();
-            return redirect()->intended(route('dashboard'));
+
+            return $this->redirectAfterLogin($request, $user);
         }
 
         // Audit Trail: Catat percobaan login gagal (Deteksi Dini Brute-Force / Credential Stuffing)
@@ -176,5 +177,61 @@ class AuthController extends Controller
         }
 
         return redirect()->route('home')->with('info', 'Anda telah keluar dari akun.');
+    }
+
+    /**
+     * Tentukan tujuan redirect pasca-login tanpa menurunkan skema HTTPS -> HTTP.
+     *
+     * Administrator reguler diarahkan langsung ke dashboard admin (mengabaikan url.intended basi
+     * seperti /profile, tetapi tetap menghormati deep-link /admin/* bila ada). Peran lain tetap
+     * mempertahankan alur redirect()->intended(route('dashboard')).
+     */
+    private function redirectAfterLogin(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isRegularAdmin()) {
+            $intended = $request->session()->pull('url.intended');
+            if (is_string($intended) && $this->isSafeAdminIntendedUrl($request, $intended)) {
+                return redirect()->to($this->normalizeSameHostScheme($request, $intended));
+            }
+
+            return redirect()->route('admin.dashboard');
+        }
+
+        $intended = $request->session()->get('url.intended');
+        if (is_string($intended)) {
+            $request->session()->put('url.intended', $this->normalizeSameHostScheme($request, $intended));
+        }
+
+        return redirect()->intended(route('dashboard'));
+    }
+
+    private function isSafeAdminIntendedUrl(Request $request, string $url): bool
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return false;
+        }
+        if (isset($parts['host']) && strcasecmp($parts['host'], $request->getHost()) !== 0) {
+            return false;
+        }
+        $path = $parts['path'] ?? '';
+
+        return $path === '/admin' || str_starts_with($path, '/admin/');
+    }
+
+    private function normalizeSameHostScheme(Request $request, string $url): string
+    {
+        if (! $request->isSecure()) {
+            return $url;
+        }
+        $parts = parse_url($url);
+        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'http') {
+            return $url;
+        }
+        if (! isset($parts['host']) || strcasecmp($parts['host'], $request->getHost()) !== 0) {
+            return $url;
+        }
+
+        return preg_replace('/^http:\/\//i', 'https://', $url, 1) ?? $url;
     }
 }

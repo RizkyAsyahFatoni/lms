@@ -9,17 +9,9 @@
         <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[11px]">
-                    <span>{{ $w['current_persona']['icon'] }}</span>
+                    <span aria-hidden="true">{{ $w['current_persona']['icon'] }}</span>
                     <span>Sedang menguji sebagai: {{ $w['current_persona']['label'] }}</span>
                 </span>
-                <span class="text-[11px] text-slate-200 font-medium">
-                    ({{ $w['effective_user']->name }} &bull; role: <code class="font-mono text-amber-300">{{ $w['effective_user']->role }}</code>)
-                </span>
-                @if($w['origin'])
-                    <span class="text-[11px] text-slate-400">
-                        Admin asal: <strong class="text-white">{{ $w['origin']->name }}</strong>
-                    </span>
-                @endif
                 <span class="text-[11px] text-amber-200/90 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
                     Tindakan selama pengujian memakai database lingkungan ini.
                 </span>

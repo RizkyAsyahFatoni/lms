@@ -70,7 +70,7 @@ class SecurityHeadersMiddleware
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow', false); // Hanya untuk halaman admin
 
         // 9. Cache control untuk halaman sensitif & autentikasi (mencegah browser caching CSRF token basi)
-        if ($request->is('admin/*') || $request->is('profile*') || $request->is('dashboard*') || $request->is('login') || $request->is('register')) {
+        if ($request->is('admin', 'admin/*') || $request->is('profile*') || $request->is('dashboard*') || $request->is('login') || $request->is('register')) {
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private');
             $response->headers->set('Pragma', 'no-cache');
         }

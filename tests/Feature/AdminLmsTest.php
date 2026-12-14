@@ -18,7 +18,7 @@ class AdminLmsTest extends TestCase
             'form_loaded_at' => time() - 5,
         ]);
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticated();
         $this->assertEquals('admin', auth()->user()->role);
     }

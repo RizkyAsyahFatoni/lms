@@ -272,6 +272,35 @@ class TesterAccess
         ];
     }
 
+    /** Data dropdown pemilih peran di header panel admin (hanya untuk Administrator berwenang). */
+    public function headerMenu(Request $request): ?array
+    {
+        if (! $this->enabled() || ! $request->hasSession()) {
+            return null;
+        }
+
+        $widget = $this->widget($request);
+        if ($widget !== null) {
+            return [
+                'is_impersonating' => true,
+                'active_label' => $widget['current_persona']['label'],
+                'current' => $widget['current'],
+                'personas' => $widget['personas'],
+            ];
+        }
+
+        if (! $this->isEligibleOriginAdmin(Auth::user())) {
+            return null;
+        }
+
+        return [
+            'is_impersonating' => false,
+            'active_label' => 'Administrator',
+            'current' => null,
+            'personas' => $this->personas(),
+        ];
+    }
+
     /** Data bar impersonasi selama sesi "Uji sebagai" aktif di semua layout persona. */
     public function widget(Request $request): ?array
     {

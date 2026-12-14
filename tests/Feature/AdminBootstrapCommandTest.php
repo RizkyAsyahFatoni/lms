@@ -65,11 +65,11 @@ class AdminBootstrapCommandTest extends TestCase
         $this->assertNotNull($audit);
         $this->assertStringNotContainsString($secret, json_encode($audit->toArray()));
 
-        // Bisa login melalui formulir /login dan memulai Uji sebagai.
+        // Bisa login melalui formulir /login dan langsung menuju dashboard admin.
         $this->post('/login', [
             'email' => 'admin.utama@beraukab.go.id',
             'password' => $secret,
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin);
     }
 

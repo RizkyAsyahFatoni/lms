@@ -27,7 +27,7 @@ return [
             'icon' => '👑',
             'role' => 'admin',
             'name' => 'Persona Uji Administrator',
-            'note' => 'Super Admin & Pengaturan Master BKPSDM (sama hak dengan super_admin/bkpsdm)',
+            'note' => 'Super Admin & Pengaturan Master BKPSDM',
             'tone' => 'purple',
         ],
         'peserta' => [
@@ -36,7 +36,7 @@ return [
             'icon' => '👤',
             'role' => 'asn_learner',
             'name' => 'Persona Uji Peserta ASN',
-            'note' => 'Portal Belajar ASN, Tracker 20 JP & Transkrip (sama hak dengan student)',
+            'note' => 'Portal Belajar ASN, Tracker 20 JP & Transkrip',
             'tone' => 'teal',
         ],
         'trainer' => [
@@ -45,7 +45,7 @@ return [
             'icon' => '🎓',
             'role' => 'narasumber',
             'name' => 'Persona Uji Trainer',
-            'note' => 'Narasumber / Instruktur & Penilaian (sama hak dengan instructor)',
+            'note' => 'Narasumber / Instruktur & Penilaian',
             'tone' => 'amber',
         ],
         'admin_opd' => [

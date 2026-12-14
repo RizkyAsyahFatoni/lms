@@ -106,6 +106,7 @@ class TesterRoleSwitchTest extends TestCase
         $this->actingAs($admin)->post(route('tester.return'))->assertNotFound();
 
         $dashboardHtml = $this->actingAs($admin)->get('/admin')->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-uat-role-dropdown', $dashboardHtml);
         $this->assertStringNotContainsString('data-uat-admin-panel', $dashboardHtml);
         $this->assertStringNotContainsString('/tester/switch', $dashboardHtml);
     }
@@ -203,8 +204,29 @@ class TesterRoleSwitchTest extends TestCase
 
         $this->actingAs($admin);
         $adminHtml = $this->get('/admin')->assertOk()->getContent();
-        $this->assertStringContainsString('Uji sebagai', $adminHtml);
-        $this->assertStringContainsString('data-uat-admin-panel', $adminHtml);
+        $this->assertStringContainsString('data-uat-role-dropdown', $adminHtml);
+        $this->assertStringContainsString('Administrator', $adminHtml);
+        $this->assertStringNotContainsString('data-uat-admin-panel', $adminHtml);
+        $this->assertStringNotContainsString('sama hak dengan', $adminHtml);
+
+        // Pastikan setiap pilihan peran di dropdown hanya menampilkan nama peran satu kali tanpa kode internal.
+        if (preg_match('/data-uat-role-menu.*?<\/div>\s*<\/div>/s', $adminHtml, $menuMatch)) {
+            $menuHtml = $menuMatch[0];
+            foreach (['Administrator', 'Peserta ASN', 'Trainer', 'Admin OPD', 'Pimpinan', 'Reviewer Talenta'] as $label) {
+                $this->assertSame(1, substr_count($menuHtml, $label), "Label '{$label}' harus tampil tepat satu kali di dropdown.");
+            }
+            foreach (['asn_learner', 'narasumber', 'reviewer_talent', 'admin_opd'] as $internalCode) {
+                $this->assertStringNotContainsString('>' . $internalCode, $menuHtml);
+            }
+        } else {
+            $this->fail('Menu dropdown peran header tidak ditemukan pada HTML dashboard admin.');
+        }
+
+        // Peran non-admin (Admin OPD) yang membuka halaman panel admin tidak boleh melihat dropdown impersonasi.
+        $adminOpd = $this->regularUser('admin_opd');
+        $opdAdminHtml = $this->actingAs($adminOpd)->get('/admin/courses')->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-uat-role-dropdown', $opdAdminHtml);
+        $this->actingAs($admin);
 
         $previousSessionId = session()->getId();
 
