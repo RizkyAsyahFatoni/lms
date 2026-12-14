@@ -49,9 +49,9 @@
                 
                 <!-- Logo & Brand -->
                 <div class="flex items-center gap-8">
-                    <a href="{{ route('home') }}" class="flex items-center gap-3 group">
+                    <a href="{{ route('home') }}" class="flex items-center gap-3 group shrink-0">
                         @if($appSetting && $appSetting->logo_path)
-                            <img src="{{ $appSetting->logo_url }}" class="h-10 w-auto max-w-[170px] object-contain" alt="{{ $appSetting->app_name }}">
+                            <img src="{{ $appSetting->logo_url }}" class="block h-9 sm:h-10 lg:h-[49px] w-auto max-w-[135px] sm:max-w-[165px] lg:max-w-[198px] object-contain object-left" alt="{{ $appSetting->app_name }}">
                         @else
                             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] flex items-center justify-center text-white font-black text-xl shadow-sm group-hover:scale-105 transition-transform duration-200">
                                 S
