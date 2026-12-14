@@ -21,6 +21,7 @@
     @yield('head_extra')
 </head>
 <body class="h-full flex flex-col bg-[#f8fafc] text-slate-800 font-sans antialiased selection:bg-brand-500 selection:text-white" x-data="{ mobileMenuOpen: false }">
+<x-tester.switcher />
 
     <!-- Top Announcement Bar -->
     <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-teal-900 text-brand-100 text-xs py-2 px-4 border-b border-brand-800/50">
@@ -381,6 +382,17 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+            <div role="alert" class="flex items-center gap-3 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-medium shadow-sm">
+                <svg class="w-5 h-5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>{{ session('error') }}</span>
+            </div>
+        </div>
+    @endif
+
     <!-- Main Content Area -->
     <main class="flex-1">
         {{ $slot ?? '' }}
@@ -502,6 +514,5 @@
     </footer>
 
 @yield('scripts')
-<x-tester.switcher />
 </body>
 </html>

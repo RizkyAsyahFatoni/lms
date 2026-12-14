@@ -87,22 +87,19 @@ class AppSetting extends Model
      */
     public static function getSettings(): self
     {
-        return static::firstOrCreate(
-            ['id' => 1],
-            [
-                'app_name' => 'LMS KAB Berau',
-                'tagline' => 'Ekosistem Pembelajaran Mandiri Aparatur Sipil Negara Kabupaten Berau',
-                'badge_text' => 'OFFICIAL',
-                'logo_path' => null,
-                'favicon_path' => null,
-                'primary_color' => '#0f766e',
-                'footer_description' => 'Platform pembelajaran mandiri dan pemenuhan jam pelajaran (JP) terintegrasi bagi aparatur pemerintah di lingkungan Pemerintah Kabupaten Berau.',
-                'footer_address' => 'Jl. APT. Pranoto No. 1, Tanjung Redeb, Kabupaten Berau, Kalimantan Timur',
-                'contact_email' => 'bkpsdm@beraukab.go.id',
-                'contact_phone' => '(0554) 21064',
-                'footer_copyright' => '© ' . date('Y') . ' Pemerintah Kabupaten Berau - BKPSDM. Seluruh Hak Cipta Dilindungi.',
-            ]
-        );
+        return static::query()->first() ?? static::create([
+            'app_name' => 'LMS KAB Berau',
+            'tagline' => 'Ekosistem Pembelajaran Mandiri Aparatur Sipil Negara Kabupaten Berau',
+            'badge_text' => 'OFFICIAL',
+            'logo_path' => null,
+            'favicon_path' => null,
+            'primary_color' => '#0f766e',
+            'footer_description' => 'Platform pembelajaran mandiri dan pemenuhan jam pelajaran (JP) terintegrasi bagi aparatur pemerintah di lingkungan Pemerintah Kabupaten Berau.',
+            'footer_address' => 'Jl. APT. Pranoto No. 1, Tanjung Redeb, Kabupaten Berau, Kalimantan Timur',
+            'contact_email' => 'bkpsdm@beraukab.go.id',
+            'contact_phone' => '(0554) 21064',
+            'footer_copyright' => '© ' . date('Y') . ' Pemerintah Kabupaten Berau - BKPSDM. Seluruh Hak Cipta Dilindungi.',
+        ]);
     }
 
     /**

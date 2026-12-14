@@ -55,13 +55,11 @@ Route::get('/auth/sso/callback', [SsoController::class, 'callback'])->name('auth
 Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 
-// Simulasi SSO/Google dan ganti peran penguji.
+// Ganti peran UAT oleh Administrator reguler aktif.
 // Rute selalu terdaftar, tetapi setiap handler memeriksa di server (TesterAccess):
-//  - fitur mati (default di production)  => 404
-//  - bukan penguji berizin / bukan anonim-lokal => 403
+//  - fitur mati (TESTER_ROLE_SWITCH=false atau non-aktif di production) => 404
+//  - bukan Administrator reguler aktif (tester_kind=null) => 403
 Route::middleware('throttle:tester')->group(function () {
-    Route::post('/auth/sso/mock-login', [SsoController::class, 'mockLogin'])->name('auth.sso.mock');
-    Route::post('/auth/google/mock-login', [GoogleAuthController::class, 'mockLogin'])->name('auth.google.mock');
     Route::post('/tester/switch/{role}', [\App\Http\Controllers\TesterRoleController::class, 'switch'])
         ->where('role', '[a-z_]+')->name('tester.switch');
     Route::post('/tester/return', [\App\Http\Controllers\TesterRoleController::class, 'return'])->name('tester.return');

@@ -10,24 +10,21 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Ganti peran satu klik untuk penguji.
+ * Layanan UAT "Uji sebagai" berbasis impersonasi Administrator reguler.
  *
- * Aturan keamanan (semua ditegakkan di server, bukan di HTML/JavaScript):
- *  - fitur mati secara default di luar local/testing; di staging harus dinyalakan eksplisit
- *    (TESTER_ROLE_SWITCH=true);
- *  - di luar local/testing hanya penguji yang SUDAH LOGIN dan berstatus tester_kind='tester'
- *    (aktif) yang boleh berpindah peran; pengunjung anonim ditolak (403);
- *  - izin penguji diperiksa ulang pada SETIAP perpindahan peran dan kembali, memakai
- *    id penguji asal yang tersimpan di sesi server (tidak dapat dipalsukan klien);
- *  - peran tujuan hanya akun sintetis tester_kind='persona' (tanpa password yang diketahui),
- *    terpisah dari profil pemilik konten hasil impor;
- *  - tidak ada password demo yang dikirim ke klien.
+ * Aturan keamanan (ditegakkan di server pada setiap request):
+ *  - Sakelar dikendalikan oleh TESTER_ROLE_SWITCH (default aktif di local/testing, mati di production);
+ *  - Hanya Administrator reguler aktif (User::isRegularAdmin(): admin/super_admin/bkpsdm, is_active=true,
+ *    tester_kind=null) yang boleh memulai, berpindah peran, atau kembali;
+ *  - Akun penguji lama (tester_kind='tester'), persona, Admin OPD, peserta, dan pengunjung anonim ditolak (403);
+ *  - Target selalu dipilih dari key peran pada config('tester.personas') -> akun sintetis persona-*@tester.invalid;
+ *  - ID Administrator asal disimpan di sesi server dan dipertahankan saat berpindah antarperan;
+ *  - ID sesi diregenerasi pada setiap perpindahan dan pengembalian identitas;
+ *  - Setiap request selama impersonasi divalidasi ulang oleh ValidateTesterSession.
  */
 class TesterAccess
 {
     public const SESSION_ORIGIN = 'tester.origin_id';
-
-    public const SESSION_ANONYMOUS = 'tester.anonymous';
 
     public const SESSION_PERSONA = 'tester.persona';
 
@@ -35,32 +32,11 @@ class TesterAccess
     {
         $v = config('tester.enabled');
 
-        return $v === null ? app()->environment('local', 'testing') : (bool) $v;
-    }
-
-    /**
-     * Akses cepat anonim: MUTLAK hanya local/testing.
-     *
-     * Di luar local/testing selalu false, apa pun nilai TESTER_ALLOW_ANONYMOUS atau TESTER_ROLE_SWITCH.
-     * Konfigurasi hanya dapat mematikannya di local/testing (false), tidak dapat menyalakannya di tempat lain.
-     */
-    public function anonymousAllowed(): bool
-    {
-        if (! app()->environment('local', 'testing') || ! $this->enabled()) {
-            return false;
+        if ($v === null || $v === '') {
+            return app()->environment('local', 'testing');
         }
 
-        return config('tester.anonymous') !== false;
-    }
-
-    public function mockSsoEnabled(): bool
-    {
-        if (! $this->enabled()) {
-            return false;
-        }
-        $v = config('tester.mock_sso');
-
-        return $v === null ? app()->environment('local', 'testing') : (bool) $v;
+        return filter_var($v, FILTER_VALIDATE_BOOLEAN);
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -69,164 +45,238 @@ class TesterAccess
         return config('tester.personas', []);
     }
 
-    public function isValidTester(?User $user): bool
+    public function isEligibleOriginAdmin(?User $user): bool
     {
-        return $user !== null && $user->tester_kind === 'tester' && (bool) $user->is_active;
+        return $user !== null && $user->isRegularAdmin();
     }
 
-    /** Penguji asal: login langsung sebagai penguji, atau asal tersimpan di sesi saat memakai peran. */
-    public function originTester(Request $request): ?User
+    public function isImpersonating(Request $request): bool
     {
-        $originId = $request->session()->get(self::SESSION_ORIGIN);
-        $candidate = $originId ? User::find($originId) : Auth::user();
-
-        return $this->isValidTester($candidate) ? $candidate : null;
+        return $request->hasSession()
+            && ($request->session()->has(self::SESSION_ORIGIN) || $request->session()->has(self::SESSION_PERSONA));
     }
 
     /**
-     * Siapa yang berhak berpindah peran pada request ini?
-     *
-     * @return array{type:string,user?:User}|null
+     * Mengembalikan Administrator asal yang sah untuk memulai atau melanjutkan perpindahan peran.
      */
-    public function authorizeSwitch(Request $request): ?array
+    public function originAdmin(Request $request): ?User
     {
-        if (! $this->enabled()) {
+        if (! $this->enabled() || ! $request->hasSession()) {
             return null;
         }
-        if ($tester = $this->originTester($request)) {
-            return ['type' => 'tester', 'user' => $tester];
-        }
-        if ($this->anonymousAllowed()) {
-            return ['type' => 'anonymous'];
+
+        $session = $request->session();
+        if ($session->has(self::SESSION_ORIGIN)) {
+            $origin = User::find($session->get(self::SESSION_ORIGIN));
+            if (! $this->isEligibleOriginAdmin($origin)) {
+                return null;
+            }
+
+            $current = Auth::user();
+            if ($current !== null && $current->id === $origin->id && ! $session->has(self::SESSION_PERSONA)) {
+                return $origin;
+            }
+
+            return $this->personaSessionValid($request, $current) ? $origin : null;
         }
 
-        return null;
+        $current = Auth::user();
+
+        return $this->isEligibleOriginAdmin($current) ? $current : null;
     }
 
-    public function mockSsoAllowed(Request $request): bool
-    {
-        return $this->mockSsoEnabled() && $this->authorizeSwitch($request) !== null;
-    }
-
-    /** Masuk sebagai peran sintetis. Mengembalikan akun peran. */
+    /** Masuk atau berpindah ke peran uji sintetis; mengembalikan akun persona efektif. */
     public function switchTo(Request $request, string $key): User
     {
-        $auth = $this->authorizeSwitch($request);
-        abort_if($auth === null, 403, 'Ganti peran hanya untuk penguji yang sudah login dan berizin.');
+        abort_unless($this->enabled(), 404, 'Fitur Uji sebagai tidak aktif.');
+
+        $origin = $this->originAdmin($request);
+        abort_if($origin === null, 403, 'Hanya Administrator reguler aktif yang dapat menggunakan fitur Uji sebagai.');
         abort_unless(isset($this->personas()[$key]), 404, 'Peran uji tidak dikenal.');
 
         try {
             $persona = $this->ensurePersona($key);
         } catch (TesterPersonaInvalid $e) {
             // Persona sudah ada tetapi nonaktif / perannya tidak sesuai definisi: tolak tanpa mengubah akun
-            // maupun identitas sesi penguji (pemeriksaan terjadi sebelum Auth/sesi disentuh).
+            // maupun identitas sesi asal (pemeriksaan terjadi sebelum Auth/sesi disentuh).
             abort(409, 'Akun peran uji tidak sesuai definisi (nonaktif atau perannya berbeda). Hubungi administrator.');
         } catch (TesterIdentityConflict $e) {
-            // Email persona dimiliki akun non-persona: tolak tanpa mengubah akun apa pun.
             abort(409, 'Konflik identitas akun uji: email peran sudah dipakai akun lain. Hubungi administrator.');
         }
+
         $session = $request->session();
+        $previousPersona = $session->get(self::SESSION_PERSONA);
 
-        if ($auth['type'] === 'tester') {
-            $session->put(self::SESSION_ORIGIN, $auth['user']->id);
-            $session->forget(self::SESSION_ANONYMOUS);
-        } else {
-            $session->put(self::SESSION_ANONYMOUS, true);
-        }
-
+        $session->put(self::SESSION_ORIGIN, $origin->id);
         Auth::login($persona);
         $session->regenerate();
         $session->put(self::SESSION_PERSONA, $key);
 
-        ActivityLog::record(
-            'tester_role_switch',
-            "Penguji berpindah ke peran uji '{$key}'",
-            $auth['type'] === 'tester' ? $auth['user']->id : $persona->id,
-            ['persona' => $key, 'origin' => $auth['type']]
-        );
+        $action = $previousPersona === null ? 'tester_role_start' : 'tester_role_switch';
+        $description = $previousPersona === null
+            ? "Administrator {$origin->name} memulai sesi Uji sebagai '{$key}'"
+            : "Administrator {$origin->name} berpindah peran uji dari '{$previousPersona}' ke '{$key}'";
+
+        $this->recordAudit($action, $description, $origin->id, [
+            'origin_admin_id' => $origin->id,
+            'origin_admin_name' => $origin->name,
+            'persona_key' => $key,
+            'persona_user_id' => $persona->id,
+            'persona_role' => $persona->role,
+            'persona_name' => $persona->name,
+            'previous_persona' => $previousPersona,
+        ]);
 
         return $persona;
     }
 
-    /** Kembali ke identitas penguji (atau keluar bila mode anonim lokal). */
+    /** Kembali ke dashboard Administrator asal; mengembalikan null jika sesi asal tidak lagi sah. */
     public function returnToOrigin(Request $request): ?User
     {
+        abort_unless($this->enabled(), 404, 'Fitur Uji sebagai tidak aktif.');
+
         $session = $request->session();
         $originId = $session->get(self::SESSION_ORIGIN);
-        $tester = $originId ? User::find($originId) : null;
+        $personaKey = $session->get(self::SESSION_PERSONA);
+        $current = Auth::user();
 
-        if ($this->enabled() && $this->isValidTester($tester)) {
-            Auth::login($tester);
-            $session->forget([self::SESSION_ORIGIN, self::SESSION_ANONYMOUS, self::SESSION_PERSONA]);
-            $session->regenerate();
-            ActivityLog::record('tester_role_return', 'Penguji kembali ke identitas penguji', $tester->id);
-
-            return $tester;
+        if (! $originId || $current === null || $current->tester_kind !== 'persona') {
+            $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
+            abort(403, 'Akses ditolak: tidak ada sesi Uji sebagai yang aktif.');
         }
 
-        Auth::logout();
-        $session->invalidate();
-        $session->regenerateToken();
+        $origin = User::find($originId);
+        if (! $this->isEligibleOriginAdmin($origin) || ! $this->personaSessionValid($request, $current)) {
+            $this->endTesterSession($request, 'invalid_origin_or_persona');
 
-        return null;
+            return null;
+        }
+
+        Auth::login($origin);
+        $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
+        $session->regenerate();
+
+        $this->recordAudit(
+            'tester_role_return',
+            "Administrator {$origin->name} kembali dari sesi Uji sebagai '{$personaKey}'",
+            $origin->id,
+            [
+                'origin_admin_id' => $origin->id,
+                'origin_admin_name' => $origin->name,
+                'persona_key' => $personaKey,
+                'persona_user_id' => $current?->id,
+                'persona_role' => $current?->role,
+                'persona_name' => $current?->name,
+            ]
+        );
+
+        return $origin;
     }
 
     /**
      * Apakah sesi yang memakai identitas persona masih sah pada request ini?
      *
-     * Diperiksa pada SETIAP request (lihat middleware ValidateTesterSession), bukan hanya saat berpindah:
-     * fitur harus aktif, akun persona aktif dan tidak diubah di luar jalur ini, peran sesuai definisi,
-     * dan asal sesi tetap sah (penguji asal masih berizin + aktif; atau anonim hanya di local/testing).
+     * Diperiksa pada SETIAP request oleh ValidateTesterSession:
+     * fitur harus aktif, Administrator asal masih berhak + aktif + reguler,
+     * serta akun persona aktif dan perannya tetap sesuai definisi.
      */
     public function personaSessionValid(Request $request, ?User $user): bool
     {
+        if (! $request->hasSession() || ! $this->enabled()) {
+            return false;
+        }
+
         $session = $request->session();
         $key = $session->get(self::SESSION_PERSONA);
+        $originId = $session->get(self::SESSION_ORIGIN);
 
-        if (! $this->enabled() || $user === null || $user->tester_kind !== 'persona' || ! (bool) $user->is_active) {
+        if ($user === null || $user->tester_kind !== 'persona' || ! (bool) $user->is_active) {
             return false;
         }
         if (! $key || ! isset($this->personas()[$key])) {
             return false;
         }
-        // Identitas yang dipakai harus tepat akun persona milik peran yang tercatat di sesi.
         if (strtolower((string) $user->email) !== strtolower($this->personaEmail($key)) || $user->role !== $this->personas()[$key]['role']) {
             return false;
         }
-
-        $originId = $session->get(self::SESSION_ORIGIN);
-        if ($originId) {
-            return $this->isValidTester(User::find($originId));
+        if (! $originId) {
+            return false;
         }
 
-        return (bool) $session->get(self::SESSION_ANONYMOUS) && $this->anonymousAllowed();
+        return $this->isEligibleOriginAdmin(User::find($originId));
     }
 
-    /** Akhiri sesi uji: keluar dan buang seluruh penanda sesi uji. */
-    public function endTesterSession(Request $request): void
+    /** Akhiri sesi uji dengan aman, catat audit akhir sesi, dan bersihkan penanda sesi. */
+    public function endTesterSession(Request $request, string $reason = 'session_invalidated'): void
     {
+        $session = $request->hasSession() ? $request->session() : null;
+        $originId = $session?->get(self::SESSION_ORIGIN);
+        $personaKey = $session?->get(self::SESSION_PERSONA);
+        $current = Auth::user();
+        $origin = $originId ? User::find($originId) : null;
+
+        $auditUserId = $origin?->id ?? ($current && User::whereKey($current->id)->exists() ? $current->id : null);
+        $this->recordAudit(
+            'tester_role_end',
+            "Sesi Uji sebagai berakhir ({$reason})",
+            $auditUserId,
+            [
+                'origin_admin_id' => $originId,
+                'origin_admin_name' => $origin?->name,
+                'persona_key' => $personaKey,
+                'persona_user_id' => $current?->id,
+                'persona_role' => $current?->role,
+                'persona_name' => $current?->name,
+                'reason' => $reason,
+            ]
+        );
+
         Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($session) {
+            $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
+            $session->invalidate();
+            $session->regenerateToken();
+        }
     }
 
-    /** Data widget peran; null bila widget tidak perlu tampil. */
+    /** Data panel "Uji sebagai" pada dashboard Administrator reguler (saat belum impersonasi). */
+    public function adminPanel(Request $request): ?array
+    {
+        if (! $this->enabled() || ! $request->hasSession()) {
+            return null;
+        }
+        if ($request->session()->has(self::SESSION_PERSONA)) {
+            return null;
+        }
+        if (! $this->isEligibleOriginAdmin(Auth::user())) {
+            return null;
+        }
+
+        return [
+            'personas' => $this->personas(),
+        ];
+    }
+
+    /** Data bar impersonasi selama sesi "Uji sebagai" aktif di semua layout persona. */
     public function widget(Request $request): ?array
     {
         if (! $this->enabled() || ! $request->hasSession()) {
             return null;
         }
-        $persona = $request->session()->get(self::SESSION_PERSONA);
-        $isTester = $this->isValidTester(Auth::user());
-        if (! $persona && ! $isTester) {
+
+        $key = $request->session()->get(self::SESSION_PERSONA);
+        $current = Auth::user();
+        if (! $key || ! $this->personaSessionValid($request, $current)) {
             return null;
         }
 
+        $origin = User::find($request->session()->get(self::SESSION_ORIGIN));
+
         return [
-            'current' => $persona,
-            'is_tester' => $isTester,
-            'can_return' => (bool) ($request->session()->get(self::SESSION_ORIGIN) || $request->session()->get(self::SESSION_ANONYMOUS)),
-            'is_anonymous' => (bool) $request->session()->get(self::SESSION_ANONYMOUS),
+            'current' => $key,
+            'current_persona' => $this->personas()[$key],
+            'effective_user' => $current,
+            'origin' => $origin,
             'personas' => $this->personas(),
         ];
     }
@@ -243,7 +293,6 @@ class TesterAccess
         $email = $this->personaEmail($key);
         $user = $this->findByEmail($email);
 
-        // Jangan pernah mengubah akun non-persona menjadi persona (peran/aktif/penanda).
         if ($user !== null && $user->tester_kind !== 'persona') {
             throw new TesterIdentityConflict("Email peran uji '{$email}' sudah dimiliki akun non-persona.");
         }
@@ -269,7 +318,6 @@ class TesterAccess
         $user = new User;
         $user->forceFill($attributes + [
             'email' => $email,
-            // Password acak ter-hash; tidak diketahui siapa pun dan tidak pernah dicetak.
             'password' => Str::random(64),
             'opd_name' => 'Dinas Uji Coba (Sintetis)',
             'headline' => 'Akun peran sintetis untuk pengujian',
@@ -296,78 +344,25 @@ class TesterAccess
         return 'persona-'.str_replace('_', '-', $key).'@'.config('tester.persona_domain', 'tester.invalid');
     }
 
-    /** Cari akun menurut email tanpa membedakan huruf besar/kecil (MySQL ci, SQLite cs). */
+    /** Cari akun menurut email tanpa membedakan huruf besar/kecil. */
     public function findByEmail(string $email): ?User
     {
         return User::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])->first();
     }
 
-    /**
-     * Periksa benturan identitas untuk SELURUH akun yang diperlukan, tanpa menulis apa pun.
-     *
-     * - email tiap akun peran harus belum dipakai, atau dimiliki akun persona;
-     * - email penguji (bila diberikan) harus belum dipakai, atau dimiliki akun penguji,
-     *   dan tidak boleh sama dengan email akun peran.
-     *
-     * @return string[] daftar benturan (kosong = aman)
-     */
-    public function identityConflicts(?string $testerEmail = null): array
-    {
-        $conflicts = [];
-        $personaEmails = [];
-
-        foreach (array_keys($this->personas()) as $key) {
-            $email = $this->personaEmail($key);
-            $personaEmails[] = strtolower($email);
-            $owner = $this->findByEmail($email);
-            if ($owner !== null && $owner->tester_kind !== 'persona') {
-                $conflicts[] = "Email akun peran '{$email}' sudah dimiliki akun non-persona (id {$owner->id}).";
-            } elseif ($owner !== null && ($problem = $this->personaDefinitionProblem($owner, $this->personas()[$key]))) {
-                // Persona yang sudah ada tidak diperbaiki otomatis; operator harus memperbaikinya secara sadar.
-                $conflicts[] = "Akun peran '{$email}' (id {$owner->id}) {$problem}; perbaiki manual sebelum provisioning.";
-            }
-        }
-
-        if ($testerEmail !== null && $testerEmail !== '') {
-            if (in_array(strtolower(trim($testerEmail)), $personaEmails, true)) {
-                $conflicts[] = 'TESTER_EMAIL sama dengan email salah satu akun peran.';
-            } else {
-                $owner = $this->findByEmail($testerEmail);
-                if ($owner !== null && $owner->tester_kind !== 'tester') {
-                    $conflicts[] = "TESTER_EMAIL sudah dimiliki akun non-penguji (id {$owner->id}).";
-                }
-            }
-        }
-
-        return $conflicts;
-    }
-
-    /** Provisi akun penguji dari variabel lingkungan. @return array{created:bool,user:User} */
-    public function provisionTester(string $email, string $password, string $name): array
-    {
-        $user = $this->findByEmail($email);
-        if ($user && $user->tester_kind !== 'tester') {
-            throw new TesterIdentityConflict('Email TESTER_EMAIL sudah dipakai akun biasa; pilih email lain agar akun biasa tidak berubah menjadi penguji.');
-        }
-
-        $created = $user === null;
-        $user ??= new User;
-        $user->forceFill([
-            'name' => $name,
-            'email' => $email,
-            'password' => $password,
-            'role' => 'asn_learner',
-            'is_active' => true,
-            'tester_kind' => 'tester',
-            'opd_name' => 'Tim Penguji (Sintetis)',
-            'headline' => 'Akun penguji staging',
-        ])->save();
-
-        return ['created' => $created, 'user' => $user];
-    }
-
     public function schemaReady(): bool
     {
         return Schema::hasColumn('users', 'tester_kind');
+    }
+
+    private function recordAudit(string $action, string $description, ?int $userId, array $properties): void
+    {
+        try {
+            if (Schema::hasTable('activity_logs')) {
+                ActivityLog::record($action, $description, $userId, $properties);
+            }
+        } catch (\Throwable $e) {
+            // Audit gagal tidak boleh menggagalkan pembatasan keamanan sesi.
+        }
     }
 }

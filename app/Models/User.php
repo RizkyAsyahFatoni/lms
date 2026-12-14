@@ -242,6 +242,21 @@ class User extends Authenticatable
         return in_array($this->role, ['admin', 'super_admin', 'bkpsdm']);
     }
 
+    /**
+     * Administrator aktif non-penguji / non-persona (boleh memulai sesi "Uji sebagai").
+     */
+    public function isRegularAdmin(): bool
+    {
+        return $this->isAdmin() && (bool) $this->is_active && $this->tester_kind === null;
+    }
+
+    public function scopeActiveRegularAdmins($query)
+    {
+        return $query->whereIn('role', ['admin', 'super_admin', 'bkpsdm'])
+            ->where('is_active', true)
+            ->whereNull('tester_kind');
+    }
+
     public function isAdminOpd(): bool
     {
         return $this->role === 'admin_opd';

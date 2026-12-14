@@ -13,6 +13,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-full flex flex-col bg-[#f8fafc] text-slate-800 font-sans antialiased" x-data="{ sidebarOpen: true }">
+    <x-tester.switcher />
 
     <!-- Top Classroom Navbar -->
     <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">

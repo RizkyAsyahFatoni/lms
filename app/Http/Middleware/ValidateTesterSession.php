@@ -39,18 +39,18 @@ class ValidateTesterSession
 
         // Pengunjung tanpa login tetapi membawa penanda basi: cukup bersihkan penanda.
         if ($user === null) {
-            $request->session()->forget([TesterAccess::SESSION_ORIGIN, TesterAccess::SESSION_ANONYMOUS, TesterAccess::SESSION_PERSONA]);
+            $request->session()->forget([TesterAccess::SESSION_ORIGIN, TesterAccess::SESSION_PERSONA]);
 
             return $next($request);
         }
 
-        $this->access->endTesterSession($request);
+        $this->access->endTesterSession($request, 'invalid_session');
 
         if ($request->expectsJson()) {
             return response()->json(['message' => 'Sesi uji berakhir.'], 401);
         }
 
         return redirect()->route('login')
-            ->with('error', 'Sesi mode penguji berakhir karena izin atau status akun berubah. Silakan masuk kembali.');
+            ->with('error', 'Sesi Uji sebagai berakhir karena izin atau status akun berubah. Silakan masuk kembali.');
     }
 }

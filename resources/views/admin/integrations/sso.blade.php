@@ -230,29 +230,6 @@
                 </div>
             </div>
 
-            @if(app()->environment('local', 'testing'))
-            <!-- Simulasi Integrasi Terbatas Lingkungan Pengujian -->
-            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-3">
-                <div class="flex items-center gap-2">
-                    <span class="text-base">🛡️</span>
-                    <h3 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Uji Koneksi Autentikasi</h3>
-                </div>
-                <p class="text-xs text-slate-500">Verifikasi alur data profil pegawai dari penyedia identitas ke database LMS BKPSDM.</p>
-                
-                <form action="{{ Route::has('auth.sso.mock') ? route('auth.sso.mock') : '#' }}" method="POST" target="_blank" class="pt-2">
-                    @csrf
-                    <input type="hidden" name="name" value="Aparatur Sipil Negara BKPSDM">
-                    <input type="hidden" name="email" value="asn.berau@beraukab.go.id">
-                    <input type="hidden" name="nip" value="198805142014021003">
-                    <input type="hidden" name="nik" value="3510091405880002">
-                    <button type="submit" 
-                            class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
-                        <span>Verifikasi Alur SSO &rarr;</span>
-                    </button>
-                </form>
-            </div>
-            @endif
-
         </div>
 
     </div>

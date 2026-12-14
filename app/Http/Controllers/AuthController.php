@@ -157,13 +157,23 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
-        if (Auth::check()) {
-            ActivityLog::record('logout', 'Pengguna keluar dari sistem', Auth::id());
-        }
+        $testerAccess = app(\App\Services\TesterAccess::class);
 
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($testerAccess->isImpersonating($request)) {
+            $testerAccess->endTesterSession($request, 'logout');
+        } else {
+            if (Auth::check()) {
+                ActivityLog::record('logout', 'Pengguna keluar dari sistem', Auth::id());
+            }
+
+            Auth::logout();
+            $request->session()->forget([
+                \App\Services\TesterAccess::SESSION_ORIGIN,
+                \App\Services\TesterAccess::SESSION_PERSONA,
+            ]);
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return redirect()->route('home')->with('info', 'Anda telah keluar dari akun.');
     }

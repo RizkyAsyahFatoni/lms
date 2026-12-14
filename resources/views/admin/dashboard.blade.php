@@ -26,6 +26,8 @@
         </div>
     </div>
 
+    <x-tester.admin-panel />
+
     <!-- Metric Cards (v0 Precision) -->
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <div class="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">

@@ -696,6 +696,7 @@
 
         <!-- Right Main Content Area -->
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+            <x-tester.switcher />
             
             <!-- Sticky Admin Top Header Bar -->
             <header class="h-16 px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 flex items-center justify-between shadow-2xs">
@@ -799,6 +800,5 @@
 
     @yield('scripts')
     @stack('scripts')
-    <x-tester.switcher />
 </body>
 </html>

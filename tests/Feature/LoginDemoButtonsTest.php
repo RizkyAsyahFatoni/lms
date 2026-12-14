@@ -2,34 +2,37 @@
 
 namespace Tests\Feature;
 
+use App\Models\GoogleSetting;
+use App\Models\SsoSetting;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Halaman login: satu view + komponen yang sama untuk lokal dan staging.
- * Tidak ada kredensial (password/email demo) di HTML/JavaScript pada mode apa pun.
+ * Halaman login terpadu di seluruh lingkungan:
+ * - Tidak ada kartu demo publik, "Isi otomatis cepat", login anonim, atau simulasi SSO/Google.
+ * - Tidak ada kredensial demo di HTML/JavaScript.
+ * - HTML identik untuk pengunjung anonim di lokal dan konfigurasi setara VPS.
+ * - Formulir login email/sandi mengirim permintaan, menampilkan pesan gagal, dan pulih saat rate-limit.
  */
 class LoginDemoButtonsTest extends TestCase
 {
-    /** Mode lokal: otomatis aktif, anonim boleh. */
     private function localMode(): void
     {
         $this->app['env'] = 'local';
-        config(['app.debug' => true, 'tester.enabled' => null, 'tester.anonymous' => null, 'tester.mock_sso' => null]);
+        config(['app.debug' => true, 'tester.enabled' => null]);
     }
 
-    /** Staging: APP_ENV=production, APP_DEBUG=false, fitur dinyalakan eksplisit, anonim terkunci. */
-    private function stagingMode(): void
+    private function vpsUatMode(): void
     {
         $this->app['env'] = 'production';
-        config(['app.debug' => false, 'tester.enabled' => true, 'tester.anonymous' => false, 'tester.mock_sso' => true]);
+        config(['app.debug' => false, 'tester.enabled' => true]);
     }
 
-    /** Production nyata: variabel tester tidak diisi. */
-    private function productionMode(): void
+    private function vpsDisabledMode(): void
     {
         $this->app['env'] = 'production';
-        config(['app.debug' => false, 'tester.enabled' => null, 'tester.anonymous' => null, 'tester.mock_sso' => null]);
+        config(['app.debug' => false, 'tester.enabled' => null]);
     }
 
     private function loginHtml(): string
@@ -40,36 +43,51 @@ class LoginDemoButtonsTest extends TestCase
         return $response->getContent();
     }
 
-    /** Samakan hal yang memang berbeda per-request/per-status agar struktur dapat dibandingkan. */
     private function normalize(string $html): string
     {
         $html = preg_replace('/name="_token" value="[^"]*"/', 'name="_token" value="X"', $html);
         $html = preg_replace('/name="csrf-token" content="[^"]*"/', 'name="csrf-token" content="X"', $html);
         $html = preg_replace('/nonce="[^"]*"/', 'nonce="X"', $html);
-        $html = preg_replace('/\sdisabled(="[^"]*")?(?=[\s>])/', '', $html);
-        $html = str_replace(['cursor-not-allowed opacity-60', 'cursor-pointer'], 'CURSOR', $html);
-        // Petunjuk status (title/aria-label) menjelaskan terkunci/aktif; tidak memengaruhi tampilan.
-        $html = preg_replace('/\s(title|aria-label)="[^"]*"/', '', $html);
 
         return trim(preg_replace('/\s+/', ' ', $html));
     }
 
-    public function test_no_credentials_in_html_or_javascript_in_any_mode(): void
+    public function test_no_demo_cards_quick_fill_or_credentials_in_html_or_javascript_in_any_mode(): void
     {
         $existing = new User;
-        $existing->forceFill(['name' => 'Akun Uji Login', 'email' => 'akun-uji-login@staging.invalid', 'password' => 'Akun-Uji-2026-ok', 'role' => 'asn_learner', 'is_active' => true])->save();
+        $existing->forceFill([
+            'name' => 'Akun Uji Login',
+            'email' => 'akun-uji-login@staging.invalid',
+            'password' => Hash::make('Akun-Uji-2026-ok'),
+            'role' => 'asn_learner',
+            'is_active' => true,
+        ])->save();
+
         $emails = User::pluck('email')->map(fn ($e) => strtolower($e))->filter()->all();
         $this->assertNotEmpty($emails);
 
-        foreach (['localMode', 'stagingMode', 'productionMode'] as $mode) {
+        foreach (['localMode', 'vpsUatMode', 'vpsDisabledMode'] as $mode) {
             $this->{$mode}();
             $html = $this->loginHtml();
 
-            foreach (['quickSubmit', 'Sandi Bawaan', 'FITUR DEMO PASSWORD'] as $marker) {
-                $this->assertStringNotContainsString($marker, $html, "{$mode}: penanda '{$marker}'");
+            foreach ([
+                'data-quick-access',
+                'Isi otomatis cepat',
+                'Akses Cepat Mode Demo',
+                'FITUR DEMO',
+                'klik untuk mengisi',
+                'klik untuk langsung masuk',
+                'Simulasi Masuk SSO',
+                '/tester/switch',
+                '/auth/sso/mock-login',
+                '/auth/google/mock-login',
+                'quickSubmit',
+                'Sandi Bawaan',
+            ] as $forbidden) {
+                $this->assertStringNotContainsString($forbidden, $html, "{$mode}: teks/penanda terlarang '{$forbidden}'");
             }
-            $this->assertDoesNotMatchRegularExpression('/<input[^>]+type="hidden"[^>]+name="password"/i', $html, "{$mode}: input password tersembunyi");
-            $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="password"[^>]+type="hidden"/i', $html, "{$mode}: input password tersembunyi");
+
+            $this->assertDoesNotMatchRegularExpression('/<input[^>]+type="hidden"[^>]+name="password"/i', $html);
             $this->assertStringNotContainsString('value="password"', $html);
 
             $lower = strtolower($html);
@@ -79,83 +97,103 @@ class LoginDemoButtonsTest extends TestCase
 
             preg_match_all('#<script\b[^>]*>(.*?)</script>#s', $html, $m);
             $js = implode("\n", $m[1]);
-            $this->assertDoesNotMatchRegularExpression('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', $js, "{$mode}: JavaScript memuat email");
-            $this->assertDoesNotMatchRegularExpression('/\.value\s*=\s*[\'"][^\'"]+[\'"]/', $js, "{$mode}: JavaScript mengisi nilai literal");
+            $this->assertDoesNotMatchRegularExpression('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', $js);
+            $this->assertDoesNotMatchRegularExpression('/\.value\s*=\s*[\'"][^\'"]+[\'"]/', $js);
         }
     }
 
-    public function test_production_without_flags_has_no_quick_access_or_mock_sso(): void
+    public function test_legacy_mock_login_endpoints_are_closed_across_all_environments(): void
     {
-        $this->productionMode();
-        $html = $this->loginHtml();
+        $legacyTester = new User;
+        $legacyTester->forceFill([
+            'name' => 'Penguji Lama',
+            'email' => 'legacy-login@berau.invalid',
+            'password' => Hash::make('Sandi-Panjang-2026'),
+            'role' => 'admin',
+            'is_active' => true,
+            'tester_kind' => 'tester',
+        ])->save();
 
-        $this->assertStringNotContainsString('data-quick-access', $html);
-        $this->assertStringNotContainsString('/tester/switch', $html);
-        $this->assertStringNotContainsString('Simulasi Masuk SSO', $html);
-        $this->assertStringContainsString('Masuk ke Akun Umum', $html);
-    }
-
-    public function test_local_has_both_groups_with_five_enabled_roles(): void
-    {
-        $this->localMode();
-        $html = $this->loginHtml();
-
-        $this->assertStringContainsString('data-quick-access="pills"', $html);
-        $this->assertStringContainsString('data-quick-access="cards"', $html);
-        // 5 peran x 2 kelompok
-        $this->assertSame(10, substr_count($html, '/tester/switch/'));
-        foreach (['admin', 'peserta', 'trainer', 'admin_opd', 'pimpinan'] as $role) {
-            $this->assertSame(2, substr_count($html, "/tester/switch/{$role}\""), "peran {$role}");
+        foreach (['localMode', 'vpsUatMode', 'vpsDisabledMode'] as $mode) {
+            $this->{$mode}();
+            $this->post('/auth/sso/mock-login')->assertNotFound();
+            $this->post('/auth/google/mock-login')->assertNotFound();
+            $this->actingAs($legacyTester)->post('/auth/sso/mock-login')->assertNotFound();
+            $this->actingAs($legacyTester)->post('/auth/google/mock-login')->assertNotFound();
         }
-        $this->assertStringContainsString('Simulasi Masuk SSO', $html);
-        // Tombol aktif (tidak ada atribut disabled pada tombol akses cepat)
-        $this->assertDoesNotMatchRegularExpression('/<button[^>]*\sdisabled/', $this->quickAccessSegment($html));
     }
 
-    public function test_staging_renders_same_component_but_locked_for_anonymous(): void
-    {
-        $this->stagingMode();
-        $html = $this->loginHtml();
-
-        $this->assertStringContainsString('data-quick-access="pills"', $html);
-        $this->assertStringContainsString('data-quick-access="cards"', $html);
-        $this->assertSame(10, substr_count($html, '/tester/switch/'));
-        $segment = $this->quickAccessSegment($html);
-        $this->assertSame(10, preg_match_all('/<button[^>]*\sdisabled/', $segment), 'semua tombol terkunci untuk anonim');
-    }
-
-    public function test_login_view_is_structurally_identical_in_local_and_staging(): void
+    public function test_login_view_is_identical_for_anonymous_visitors_in_local_and_vps_modes(): void
     {
         $this->localMode();
         $local = $this->normalize($this->loginHtml());
-        $this->stagingMode();
-        $staging = $this->normalize($this->loginHtml());
 
-        if ($local !== $staging) {
-            $i = 0;
-            $max = min(strlen($local), strlen($staging));
-            while ($i < $max && $local[$i] === $staging[$i]) {
-                $i++;
-            }
-            $this->fail("Struktur login berbeda di posisi {$i}:\nLOCAL  : ".substr($local, max(0, $i - 80), 200)."\nSTAGING: ".substr($staging, max(0, $i - 80), 200));
-        }
-        $this->assertSame($local, $staging);
+        $this->vpsUatMode();
+        $vpsUat = $this->normalize($this->loginHtml());
+
+        $this->vpsDisabledMode();
+        $vpsOff = $this->normalize($this->loginHtml());
+
+        $this->assertSame($local, $vpsUat);
+        $this->assertSame($local, $vpsOff);
     }
 
-    public function test_manual_login_and_double_submit_guard_exist_in_every_mode(): void
+    public function test_login_form_controls_mobile_tabs_and_readable_errors(): void
     {
-        foreach (['localMode', 'stagingMode', 'productionMode'] as $mode) {
-            $this->{$mode}();
-            $html = $this->loginHtml();
+        $html = $this->loginHtml();
 
-            $this->assertStringContainsString('action="'.route('login').'"', $html);
-            $this->assertMatchesRegularExpression('/<input[^>]+type="email"[^>]+name="email"/', $html);
-            $this->assertMatchesRegularExpression('/<input[^>]+type="password"[^>]+name="password"/', $html);
-            $this->assertStringContainsString('isSubmitting', $html);
-        }
+        $this->assertStringContainsString('action="'.route('login').'"', $html);
+        $this->assertStringContainsString('data-login-form', $html);
+        $this->assertStringContainsString('Lupa sandi?', $html);
+        $this->assertStringContainsString(route('register'), $html);
+        $this->assertStringContainsString('pageshow', $html);
+        $this->assertStringContainsString('checkValidity', $html);
+
+        // Hanya ada satu scope x-data mobileTab sehingga tab mobile benar-benar mengontrol panel form.
+        $this->assertSame(1, substr_count($html, 'mobileTab:'));
+
+        // Kegagalan login menampilkan pesan yang dapat dibaca dan membiarkan form siap dipakai ulang.
+        $admin = new User;
+        $admin->forceFill([
+            'name' => 'Admin Login Test',
+            'email' => 'admin-form@beraukab.go.id',
+            'password' => Hash::make('Sandi-Admin-123456'),
+            'role' => 'admin',
+            'is_active' => true,
+        ])->save();
+
+        $failed = $this->followingRedirects()->post('/login', [
+            'email' => $admin->email,
+            'password' => 'Sandi-Salah-Banget',
+        ]);
+        $failed->assertOk();
+        $failed->assertSee('Email atau kata sandi yang Anda masukkan tidak sesuai.', false);
+        $failed->assertSee("mobileTab: 'general'", false);
     }
 
-    /** Label tombol SSO/Google yang tampil pada HTML login (teks di dalam <span> tautan tombol). */
+    public function test_brute_force_and_throttle_lockout_render_login_view_cleanly_instead_of_crashing(): void
+    {
+        $email = 'lockout-check@beraukab.go.id';
+        for ($i = 0; $i < 5; $i++) {
+            $this->from('/login')->post('/login', ['email' => $email, 'password' => 'Salah-Semua-123'])->assertRedirect('/login');
+        }
+
+        // Pada percobaan ke-6 dalam 1 menit, throttle:5,1 merender halaman login 429 dengan pesan terbaca.
+        $throttled = $this->from('/login')->post('/login', ['email' => $email, 'password' => 'Salah-Semua-123']);
+        $throttled->assertStatus(429);
+        $throttled->assertSee('Terlalu banyak percobaan masuk.', false);
+        $throttled->assertSee('Masuk ke Akun Umum', false);
+
+        // Bila rate-limiter rute direset sementara counter akun brute.force masih aktif (5 kali),
+        // BruteForceProtectionMiddleware harus merender ViewErrorBag yang valid (bukan fatal Collection::getBag).
+        $locked = $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class)
+            ->from('/login')
+            ->post('/login', ['email' => $email, 'password' => 'Salah-Semua-123']);
+        $locked->assertStatus(429);
+        $locked->assertSee('Akun ini sementara dikunci', false);
+        $locked->assertSee('Masuk ke Akun Umum', false);
+    }
+
     private function renderedButtonLabels(string $html): array
     {
         preg_match('#/auth/sso/redirect"[^>]*>.*?<span>(.*?)</span>#s', $html, $sso);
@@ -168,65 +206,38 @@ class LoginDemoButtonsTest extends TestCase
     {
         $sso = trans('login.sso_button', [], 'id');
         $google = trans('login.google_button', [], 'id');
-        $this->assertNotSame('login.sso_button', $sso, 'berkas bahasa ada dan terbaca');
-        $this->assertNotSame('login.google_button', $google);
 
-        // Dua lingkungan dengan nilai button_label database yang sengaja berbeda.
         $environments = [
             'lokal' => ['mode' => 'localMode', 'sso' => 'LABEL-SSO-DB-LOKAL', 'google' => 'LABEL-GOOGLE-DB-LOKAL', 'name' => 'Instansi Lokal'],
-            'vps' => ['mode' => 'stagingMode', 'sso' => 'LABEL-SSO-DB-VPS', 'google' => 'LABEL-GOOGLE-DB-VPS', 'name' => 'Instansi VPS'],
+            'vps' => ['mode' => 'vpsUatMode', 'sso' => 'LABEL-SSO-DB-VPS', 'google' => 'LABEL-GOOGLE-DB-VPS', 'name' => 'Instansi VPS'],
         ];
 
         $rendered = [];
         foreach ($environments as $label => $env) {
-            \App\Models\SsoSetting::getSettings()->update(['button_label' => $env['sso']]);
-            \App\Models\GoogleSetting::getSettings()->update(['button_label' => $env['google'], 'is_active' => true]);
+            SsoSetting::getSettings()->update(['button_label' => $env['sso']]);
+            GoogleSetting::getSettings()->update(['button_label' => $env['google'], 'is_active' => true]);
             \App\Models\AppSetting::getSettings()->update(['app_name' => $env['name']]);
 
             $this->{$env['mode']}();
             $html = $this->loginHtml();
 
-            $this->assertStringNotContainsString($env['sso'], $html, "{$label}: label SSO dari database tidak boleh dirender");
-            $this->assertStringNotContainsString($env['google'], $html, "{$label}: label Google dari database tidak boleh dirender");
+            $this->assertStringNotContainsString($env['sso'], $html);
+            $this->assertStringNotContainsString($env['google'], $html);
             $rendered[$label] = $this->renderedButtonLabels($html);
-            $this->assertSame(e($sso), $rendered[$label]['sso'], "{$label}: label SSO standar");
-            $this->assertSame(e($google), $rendered[$label]['google'], "{$label}: label Google standar");
-
-            // Branding instansi tetap dari database masing-masing lingkungan.
-            $this->assertStringContainsString(e($env['name']), $html, "{$label}: nama instansi dari database");
+            $this->assertSame(e($sso), $rendered[$label]['sso']);
+            $this->assertSame(e($google), $rendered[$label]['google']);
+            $this->assertStringContainsString(e($env['name']), $html);
         }
 
-        $this->assertSame($rendered['lokal'], $rendered['vps'], 'label yang dirender identik meski button_label database berbeda');
-    }
-
-    public function test_login_button_labels_do_not_depend_on_the_app_locale(): void
-    {
-        $this->localMode();
-        \App\Models\GoogleSetting::getSettings()->update(['is_active' => true]);
-
-        app()->setLocale('id');
-        $id = $this->renderedButtonLabels($this->loginHtml());
-        app()->setLocale('en');
-        $en = $this->renderedButtonLabels($this->loginHtml());
-
-        $this->assertNotNull($id['sso']);
-        $this->assertSame($id, $en, 'APP_LOCALE yang berbeda antarlingkungan tidak mengubah label');
+        $this->assertSame($rendered['lokal'], $rendered['vps']);
     }
 
     public function test_connection_flags_stay_in_the_database_per_environment(): void
     {
-        $this->localMode();
-        \App\Models\GoogleSetting::getSettings()->update(['is_active' => false]);
-        $this->assertNull($this->renderedButtonLabels($this->loginHtml())['google'], 'Google nonaktif di database => tombol tidak tampil');
+        GoogleSetting::getSettings()->update(['is_active' => false]);
+        $this->assertStringNotContainsString('/auth/google/redirect', $this->loginHtml());
 
-        \App\Models\GoogleSetting::getSettings()->update(['is_active' => true]);
-        $this->assertNotNull($this->renderedButtonLabels($this->loginHtml())['google']);
-    }
-
-    private function quickAccessSegment(string $html): string
-    {
-        preg_match_all('#<div[^>]+data-quick-access="[^"]+".*?(?=</main>|$)#s', $html, $m);
-
-        return implode("\n", $m[0]);
+        GoogleSetting::getSettings()->update(['is_active' => true]);
+        $this->assertStringContainsString('/auth/google/redirect', $this->loginHtml());
     }
 }

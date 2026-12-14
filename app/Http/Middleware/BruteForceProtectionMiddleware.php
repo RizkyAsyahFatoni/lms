@@ -60,8 +60,8 @@ class BruteForceProtectionMiddleware
         $ipAttempts = Cache::get($ipKey, 0);
 
         if ($ipAttempts >= $this->maxIpAttempts) {
-            $remainingMinutes = Cache::getTimeToLive($ipKey) ?? ($this->ipLockoutMinutes * 60);
-            $remainingMinutes = ceil($remainingMinutes / 60);
+            $remainingSeconds = $this->remainingSeconds("{$ipKey}:expires", $this->ipLockoutMinutes * 60);
+            $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
             Log::warning('[SECURITY] IP Locked out from login', [
                 'ip' => $ip,
@@ -71,7 +71,7 @@ class BruteForceProtectionMiddleware
 
             return $this->tooManyAttemptsResponse(
                 "Terlalu banyak percobaan dari IP ini. Coba lagi dalam {$remainingMinutes} menit.",
-                $remainingMinutes * 60
+                $remainingSeconds
             );
         }
 
@@ -81,8 +81,8 @@ class BruteForceProtectionMiddleware
             $accountAttempts = Cache::get($accountKey, 0);
 
             if ($accountAttempts >= $this->maxAttempts) {
-                $remainingMinutes = Cache::getTimeToLive($accountKey) ?? ($this->lockoutMinutes * 60);
-                $remainingMinutes = ceil($remainingMinutes / 60);
+                $remainingSeconds = $this->remainingSeconds("{$accountKey}:expires", $this->lockoutMinutes * 60);
+                $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
                 Log::warning('[SECURITY] Account Locked out', [
                     'email_hash' => hash('sha256', strtolower(trim($email))),
@@ -92,7 +92,7 @@ class BruteForceProtectionMiddleware
 
                 return $this->tooManyAttemptsResponse(
                     "Akun ini sementara dikunci karena terlalu banyak percobaan gagal. Hubungi administrator atau coba lagi dalam {$remainingMinutes} menit.",
-                    $remainingMinutes * 60
+                    $remainingSeconds
                 );
             }
         }
@@ -108,15 +108,11 @@ class BruteForceProtectionMiddleware
 
         // 6. Jika login gagal (redirect dengan error atau 422), increment counter
         if ($this->isFailedAuthentication($response, $request)) {
-            // Increment IP counter
-            Cache::add($ipKey, 0, $this->ipLockoutMinutes * 60);
-            Cache::increment($ipKey);
+            $this->incrementCounter($ipKey, $this->ipLockoutMinutes * 60);
 
-            // Increment account counter
             if ($email) {
                 $accountKey = "brute_force_account:" . hash('sha256', strtolower(trim($email)));
-                Cache::add($accountKey, 0, $this->lockoutMinutes * 60);
-                Cache::increment($accountKey);
+                $this->incrementCounter($accountKey, $this->lockoutMinutes * 60);
 
                 $currentIpAttempts = Cache::get($ipKey, 0);
                 Log::info('[SECURITY] Failed login attempt', [
@@ -126,14 +122,32 @@ class BruteForceProtectionMiddleware
                 ]);
             }
         } elseif ($this->isSuccessfulAuthentication($response)) {
-            // Login berhasil: reset counter
             if ($email) {
                 $accountKey = "brute_force_account:" . hash('sha256', strtolower(trim($email)));
                 Cache::forget($accountKey);
+                Cache::forget("{$accountKey}:expires");
             }
         }
 
         return $response;
+    }
+
+    protected function incrementCounter(string $key, int $ttlSeconds): void
+    {
+        if (Cache::add($key, 0, $ttlSeconds)) {
+            Cache::put("{$key}:expires", time() + $ttlSeconds, $ttlSeconds);
+        }
+        Cache::increment($key);
+    }
+
+    protected function remainingSeconds(string $expiresKey, int $fallbackSeconds): int
+    {
+        $expiresAt = Cache::get($expiresKey);
+        if (! is_numeric($expiresAt)) {
+            return $fallbackSeconds;
+        }
+
+        return max(60, (int) $expiresAt - time());
     }
 
     /**
@@ -171,8 +185,11 @@ class BruteForceProtectionMiddleware
      */
     protected function tooManyAttemptsResponse(string $message, int $retryAfter): Response
     {
+        $errorBag = (new \Illuminate\Support\ViewErrorBag())
+            ->put('default', new \Illuminate\Support\MessageBag(['email' => [$message]]));
+
         return response()->view('auth.login', [
-            'errors' => collect(['email' => [$message]]),
+            'errors' => $errorBag,
             'locked' => true,
         ], 429)->withHeaders([
             'Retry-After' => $retryAfter,

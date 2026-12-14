@@ -115,27 +115,6 @@ class SsoController extends Controller
     }
 
     /**
-     * Mock / Sandbox SSO Login Simulator for instant demo testing.
-     */
-    public function mockLogin(Request $request): RedirectResponse
-    {
-        // Simulasi SSO hanya pada mode pengujian terlindungi: fitur aktif + (anonim lokal ATAU penguji login berizin).
-        $access = app(\App\Services\TesterAccess::class);
-        abort_unless($access->mockSsoEnabled(), 404, 'Simulasi login SSO tidak tersedia.');
-        abort_unless($access->mockSsoAllowed($request), 403, 'Simulasi SSO hanya untuk penguji yang sudah login dan berizin.');
-
-        $setting = SsoSetting::getSettings();
-
-        // Identitas simulasi SELALU akun peran sintetis. Email/NIP/NIK dari request diabaikan
-        // agar endpoint ini tidak dapat dipakai untuk masuk sebagai akun nyata.
-        $persona = $access->switchTo($request, 'peserta');
-        $persona->forceFill(['sso_provider' => $setting->provider_name, 'sso_id' => 'sso-persona-uji'])->save();
-
-        return redirect()->intended(route('dashboard'))
-            ->with('success', "Simulasi SSO berhasil sebagai {$persona->name} ({$setting->provider_name}).");
-    }
-
-    /**
      * Authenticate or auto-register user from SSO data payload.
      */
     private function loginOrRegisterUser(array $userData, SsoSetting $setting): RedirectResponse

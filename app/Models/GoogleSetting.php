@@ -28,16 +28,13 @@ class GoogleSetting extends Model
      */
     public static function getSettings(): self
     {
-        return static::firstOrCreate(
-            ['id' => 1],
-            [
-                'is_active' => true,
-                'client_id' => '1029384756-demo-apps.apps.googleusercontent.com',
-                'client_secret' => 'GOCSPX-demoGoogleClientSecret2026',
-                'button_label' => 'Masuk dengan Akun Google',
-                'auto_register' => true,
-                'default_role' => 'student',
-            ]
-        );
+        return static::query()->first() ?? static::create([
+            'is_active' => true,
+            'client_id' => '1029384756-demo-apps.apps.googleusercontent.com',
+            'client_secret' => 'GOCSPX-demoGoogleClientSecret2026',
+            'button_label' => 'Masuk dengan Akun Google',
+            'auto_register' => true,
+            'default_role' => 'student',
+        ]);
     }
 }

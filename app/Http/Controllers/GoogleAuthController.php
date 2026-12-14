@@ -101,23 +101,6 @@ class GoogleAuthController extends Controller
     }
 
     /**
-     * Sandbox Simulator: Test Google Login flow without external Google credentials.
-     */
-    public function mockLogin(Request $request): RedirectResponse
-    {
-        // Mode pengujian terlindungi, sama seperti simulasi SSO.
-        $access = app(\App\Services\TesterAccess::class);
-        abort_unless($access->mockSsoEnabled(), 404, 'Simulasi login Google tidak tersedia.');
-        abort_unless($access->mockSsoAllowed($request), 403, 'Simulasi Google hanya untuk penguji yang sudah login dan berizin.');
-
-        // Identitas simulasi selalu akun peran sintetis; input email/nama dari request diabaikan.
-        $persona = $access->switchTo($request, 'peserta');
-
-        return redirect()->intended(route('dashboard'))
-            ->with('success', "Simulasi Google berhasil sebagai {$persona->name}.");
-    }
-
-    /**
      * Helper to authenticate or register user from Google profile data.
      */
     protected function loginOrCreateUser(array $googleUser, GoogleSetting $setting): RedirectResponse

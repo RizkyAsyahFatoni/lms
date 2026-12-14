@@ -34,5 +34,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeadersMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('login') && ! $request->expectsJson()) {
+                $retryAfter = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
+                $message = "Terlalu banyak percobaan masuk. Silakan tunggu {$retryAfter} detik lalu coba lagi.";
+                $errorBag = (new \Illuminate\Support\ViewErrorBag())
+                    ->put('default', new \Illuminate\Support\MessageBag(['email' => [$message]]));
+
+                return response()->view('auth.login', [
+                    'errors' => $errorBag,
+                    'locked' => true,
+                ], 429)->withHeaders($e->getHeaders());
+            }
+        });
     })->create();
