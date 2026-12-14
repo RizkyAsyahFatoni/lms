@@ -23,7 +23,9 @@ trait SingletonSetting
         $connection = $instance->getConnection();
 
         return DatabaseLock::run($connection, DatabaseLock::singletonScope($instance->getTable()), function () use ($defaults) {
-            $existing = static::query()->orderBy('id')->first();
+            // Current read (FOR UPDATE) agar transaksi luar REPEATABLE READ yang sudah memiliki
+            // snapshot tetap melihat baris yang baru di-commit koneksi lain setelah kunci diperoleh.
+            $existing = static::query()->orderBy('id')->lockForUpdate()->first();
             if ($existing !== null) {
                 return $existing;
             }

@@ -448,6 +448,11 @@ class ImportLmsContent extends Command
                 $q = DB::table($table);
                 if ($singleton) {
                     $q->orderBy('id');
+                    // Current read (FOR UPDATE) saat penulisan agar snapshot REPEATABLE READ tetap
+                    // membaca baris terbaru yang baru di-commit koneksi lain setelah kunci diperoleh.
+                    if ($write) {
+                        $q->lockForUpdate();
+                    }
                 } else {
                     foreach ($spec['natural'] as $nc) {
                         $desired[$nc] === null ? $q->whereNull($nc) : $q->where($nc, $desired[$nc]);
