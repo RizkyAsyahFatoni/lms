@@ -39,10 +39,10 @@
             
             <!-- Top Section: Brand & Workspace Switcher -->
             <div class="p-5 border-b border-slate-100">
-                <div class="flex items-center justify-between">
-                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group min-w-0 flex-1">
                         @if($appSetting && $appSetting->logo_path)
-                            <img src="{{ $appSetting->logo_url }}" class="h-9 w-auto max-w-[130px] object-contain" alt="{{ $appSetting->app_name }}">
+                            <img src="{{ $appSetting->logo_url }}" class="block h-[45px] lg:h-[52px] w-auto max-w-[180px] lg:max-w-[208px] object-contain object-left" alt="{{ $appSetting->app_name }}">
                         @else
                             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] text-white font-black text-sm flex items-center justify-center shadow-md shadow-emerald-800/20 group-hover:scale-105 transition">
                                 S
@@ -58,7 +58,7 @@
                     </a>
 
                     <!-- Close button for mobile -->
-                    <button @click="sidebarOpen = false" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <button @click="sidebarOpen = false" type="button" aria-label="Tutup menu" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
