@@ -396,6 +396,7 @@ class TesterAccess
         ?string $reason = null
     ): void {
         try {
+            // Pesan exception mentah tidak dicatat: bisa memuat SQL, nilai binding, atau rahasia.
             Log::error('[UAT] Gagal mencatat audit impersonasi', array_filter([
                 'action' => $action,
                 'origin_admin_id' => $originAdminId,
@@ -403,9 +404,20 @@ class TesterAccess
                 'persona_role' => $personaRole,
                 'reason' => $reason,
                 'exception' => $e::class,
-                'error' => $e->getMessage(),
+                'error_code' => $this->safeErrorCode($e),
             ], fn ($v) => $v !== null));
         } catch (\Throwable) {
         }
+    }
+
+    /** Kode kesalahan pendek yang aman dicatat (mis. SQLSTATE), tanpa isi pesan. */
+    private function safeErrorCode(\Throwable $e): ?string
+    {
+        $code = $e->getCode();
+        if (is_int($code)) {
+            return $code !== 0 ? (string) $code : null;
+        }
+
+        return is_string($code) && preg_match('/^[0-9A-Z]{5}$/', $code) ? $code : null;
     }
 }

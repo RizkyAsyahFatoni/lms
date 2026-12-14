@@ -181,4 +181,80 @@ class SingletonSettingsConsistencyTest extends TestCase
             @rmdir($bundleDir);
         }
     }
+
+    private function makeAppSettingsBundle(string $appName): string
+    {
+        $bundleDir = sys_get_temp_dir().'/lms_singleton_bundle_'.bin2hex(random_bytes(4));
+        mkdir($bundleDir.'/assets', 0777, true);
+        $row = array_fill_keys([
+            'logo_path', 'favicon_path', 'footer_description', 'footer_address', 'contact_email', 'contact_phone',
+            'footer_copyright', 'social_facebook', 'social_instagram', 'social_youtube', 'social_tiktok',
+            'social_twitter', 'social_linkedin',
+        ], null);
+        $row += [
+            '_id' => 1,
+            'app_name' => $appName,
+            'tagline' => 'Tagline Bundle',
+            'badge_text' => 'OFFICIAL',
+            'primary_color' => '#0f766e',
+            'jp_year_start_month' => 1,
+            'jp_default_target' => 20,
+            'featured_grid_layout' => '2x4',
+        ];
+        $raw = json_encode(['schema_version' => 1, 'authors' => [], 'tables' => ['app_settings' => [$row]]], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        file_put_contents($bundleDir.'/data.json', $raw);
+        file_put_contents($bundleDir.'/manifest.json', json_encode([
+            'schema_version' => 1,
+            'data_sha256' => hash('sha256', $raw),
+            'assets' => [],
+        ], JSON_THROW_ON_ERROR));
+
+        return $bundleDir;
+    }
+
+    private function removeBundle(string $bundleDir): void
+    {
+        @unlink($bundleDir.'/data.json');
+        @unlink($bundleDir.'/manifest.json');
+        @rmdir($bundleDir.'/assets');
+        @rmdir($bundleDir);
+    }
+
+    public function test_importer_on_empty_table_keeps_dry_run_and_simulate_write_free_and_real_import_creates_one_row(): void
+    {
+        AppSetting::query()->delete();
+        $bundleDir = $this->makeAppSettingsBundle('Branding Bundle Kosong');
+        try {
+            $this->artisan('lms:content-import', ['bundle' => $bundleDir, '--dry-run' => true])->assertExitCode(0);
+            $this->assertSame(0, AppSetting::count());
+
+            $this->artisan('lms:content-import', ['bundle' => $bundleDir, '--dry-run' => true, '--simulate' => true])->assertExitCode(0);
+            $this->assertSame(0, AppSetting::count());
+
+            $this->artisan('lms:content-import', ['bundle' => $bundleDir])->assertExitCode(0);
+            $this->assertSame(1, AppSetting::count());
+            $this->assertSame('Branding Bundle Kosong', AppSetting::getSettings()->app_name);
+
+            // Impor ulang identik: tetap satu baris, tidak ada perubahan.
+            $this->artisan('lms:content-import', ['bundle' => $bundleDir])->assertExitCode(0);
+            $this->assertSame(1, AppSetting::count());
+        } finally {
+            $this->removeBundle($bundleDir);
+        }
+    }
+
+    public function test_model_singleton_inside_outer_transaction_creates_one_row_and_rolls_back_cleanly(): void
+    {
+        AppSetting::query()->delete();
+
+        DB::beginTransaction();
+        $inner = AppSetting::getSettings();
+        $again = AppSetting::getSettings();
+        $this->assertSame($inner->id, $again->id);
+        $this->assertSame(1, AppSetting::count());
+        DB::rollBack();
+
+        $this->assertSame(0, AppSetting::count());
+        $this->assertSame(1, AppSetting::getSettings()->newQuery()->count());
+    }
 }

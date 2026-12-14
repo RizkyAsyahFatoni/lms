@@ -22,7 +22,7 @@ trait SingletonSetting
         $instance = new static;
         $connection = $instance->getConnection();
 
-        return DatabaseLock::run($connection, 'singleton:'.$instance->getTable(), function () use ($defaults) {
+        return DatabaseLock::run($connection, DatabaseLock::singletonScope($instance->getTable()), function () use ($defaults) {
             $existing = static::query()->orderBy('id')->first();
             if ($existing !== null) {
                 return $existing;

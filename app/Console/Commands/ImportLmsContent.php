@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\ContentMigration\ContentSpec;
+use App\Support\DatabaseLock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -205,6 +206,11 @@ class ImportLmsContent extends Command
             foreach (ContentSpec::tables() as $table => $spec) {
                 $this->processTable($table, $spec, $write);
             }
+            // Konflik baru yang muncul saat penulisan (mis. baris tunggal dibuat proses lain setelah
+            // tahap analisis) tetap tunduk pada --on-conflict=abort: batalkan seluruh transaksi.
+            if ($write && $this->conflicts !== [] && $this->option('on-conflict') === 'abort') {
+                throw new RuntimeException('Konflik baru terdeteksi saat penulisan ('.count($this->conflicts).'); transaksi dibatalkan tanpa perubahan.');
+            }
         };
 
         $write ? DB::transaction($run) : $run();
@@ -348,6 +354,12 @@ class ImportLmsContent extends Command
         }
         $notes = [];
         $hasTs = [in_array('created_at', $destCols, true), in_array('updated_at', $destCols, true)];
+
+        // Baris tunggal (app_settings): pakai kunci yang sama dengan AppSetting::getSettings() dan
+        // tahan sampai transaksi terluar importer commit/rollback, lalu baca ulang setelah kunci diperoleh.
+        if ($singleton && $write) {
+            DatabaseLock::holdUntilOuterTransactionEnds(DB::connection(), DatabaseLock::singletonScope($table), 30);
+        }
 
         $s = ['source' => 0, 'create' => 0, 'unchanged' => 0, 'conflict' => 0, 'skipped' => 0, 'replace' => 0,
             'dest_before' => DB::table($table)->count(), 'dest_after' => null];

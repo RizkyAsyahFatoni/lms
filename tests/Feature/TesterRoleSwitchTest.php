@@ -23,6 +23,22 @@ class TesterRoleSwitchTest extends TestCase
 {
     private const ADMIN_PASSWORD = 'Admin-Berau-Aman-2026!';
 
+    /** Penanda rahasia sintetis yang disisipkan ke pesan exception audit; tidak boleh bocor ke log/respons. */
+    private const SECRET_MARKER = 'RAHASIA-SINTETIS-9f4c2e-token=sk_live_uat_marker';
+
+    private function assertNoSecretInLogs(array $recordedLogs): void
+    {
+        $this->assertNotEmpty($recordedLogs);
+        foreach ($recordedLogs as $entry) {
+            $encoded = json_encode([$entry->level, $entry->message, $entry->context], JSON_PARTIAL_OUTPUT_ON_ERROR);
+            $this->assertStringNotContainsString(self::SECRET_MARKER, $encoded);
+            $this->assertStringNotContainsString('RAHASIA-SINTETIS', $encoded);
+            $this->assertStringNotContainsString(self::ADMIN_PASSWORD, $encoded);
+            $this->assertArrayNotHasKey('error', $entry->context);
+            $this->assertArrayNotHasKey('message', $entry->context);
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -400,12 +416,13 @@ class TesterRoleSwitchTest extends TestCase
 
         // 1. Kegagalan audit saat memulai sesi Uji sebagai (tester_role_start) menolak perpindahan & mempertahankan admin.
         ActivityLog::creating(function () {
-            throw new \RuntimeException('Simulasi gagal tulis audit log saat mulai');
+            throw new \RuntimeException('Simulasi gagal tulis audit log saat mulai '.self::SECRET_MARKER, 1205);
         });
         try {
-            $this->withSession(['uat_sentinel' => 'admin-stay'])
+            $startResp = $this->withSession(['uat_sentinel' => 'admin-stay'])
                 ->post(route('tester.switch', 'peserta'))
                 ->assertStatus(500);
+            $this->assertStringNotContainsString(self::SECRET_MARKER, (string) $startResp->getContent());
         } finally {
             ActivityLog::flushEventListeners();
             ActivityLog::boot();
@@ -430,10 +447,11 @@ class TesterRoleSwitchTest extends TestCase
         $directSessionId = $directReq->session()->getId();
 
         ActivityLog::creating(function () {
-            throw new \RuntimeException('Simulasi gagal tulis audit log saat pindah peran');
+            throw new \RuntimeException('Simulasi gagal tulis audit log saat pindah peran '.self::SECRET_MARKER);
         });
         try {
-            $this->post(route('tester.switch', 'pimpinan'))->assertStatus(500);
+            $switchResp = $this->post(route('tester.switch', 'pimpinan'))->assertStatus(500);
+            $this->assertStringNotContainsString(self::SECRET_MARKER, (string) $switchResp->getContent());
 
             try {
                 app(TesterAccess::class)->switchTo($directReq, 'pimpinan');
@@ -458,6 +476,15 @@ class TesterRoleSwitchTest extends TestCase
         $this->assertSame('tester_role_start', $uatErrorLogs[0]->context['action'] ?? null);
         $this->assertSame('tester_role_switch', $uatErrorLogs[1]->context['action'] ?? null);
         $this->assertSame('tester_role_switch', $uatErrorLogs[2]->context['action'] ?? null);
+
+        // Konteks aman: aksi, ID asal, key peran, kelas exception, dan kode kesalahan bila ada.
+        $this->assertSame($admin->id, $uatErrorLogs[0]->context['origin_admin_id'] ?? null);
+        $this->assertSame('peserta', $uatErrorLogs[0]->context['persona_key'] ?? null);
+        $this->assertSame(\RuntimeException::class, $uatErrorLogs[0]->context['exception'] ?? null);
+        $this->assertSame('1205', $uatErrorLogs[0]->context['error_code'] ?? null);
+        $this->assertSame('pimpinan', $uatErrorLogs[1]->context['persona_key'] ?? null);
+        $this->assertArrayNotHasKey('error_code', $uatErrorLogs[1]->context);
+        $this->assertNoSecretInLogs($recordedLogs);
     }
 
     public function test_audit_failure_during_logout_or_revocation_still_ends_session_and_logs_without_credentials(): void
@@ -472,7 +499,7 @@ class TesterRoleSwitchTest extends TestCase
         // 1. Gagal audit saat logout di tengah impersonasi: sesi tetap berakhir & kegagalan operasional dicatat tanpa kredensial.
         $this->actingAs($admin)->post(route('tester.switch', 'peserta'))->assertRedirect();
         ActivityLog::creating(function () {
-            throw new \RuntimeException('Simulasi gagal audit saat logout');
+            throw new \RuntimeException('Simulasi gagal audit saat logout '.self::SECRET_MARKER);
         });
         try {
             $this->post(route('logout'))->assertRedirect(route('home'));
@@ -490,7 +517,7 @@ class TesterRoleSwitchTest extends TestCase
         $admin->forceFill(['is_active' => false])->save();
 
         ActivityLog::creating(function () {
-            throw new \RuntimeException('Simulasi gagal audit saat pencabutan izin');
+            throw new \RuntimeException('Simulasi gagal audit saat pencabutan izin '.self::SECRET_MARKER);
         });
         try {
             $this->get('/admin')->assertRedirect(route('login'));
@@ -511,6 +538,8 @@ class TesterRoleSwitchTest extends TestCase
             $this->assertArrayNotHasKey('password', $entry->context);
             $this->assertArrayNotHasKey('token', $entry->context);
             $this->assertSame('tester_role_end', $entry->context['action'] ?? null);
+            $this->assertSame(\RuntimeException::class, $entry->context['exception'] ?? null);
         }
+        $this->assertNoSecretInLogs($recordedLogs);
     }
 }
