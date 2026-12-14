@@ -44,7 +44,7 @@ class GoogleAuthAndApiIntegrationTest extends TestCase
 
     public function test_admin_can_update_google_oauth_settings(): void
     {
-        $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $admin = User::activeRegularAdmins()->first() ?? User::factory()->create(['role' => 'admin', 'is_active' => true, 'tester_kind' => null]);
 
         $response = $this->actingAs($admin)->post('/admin/api-integrations/google', [
             'is_active' => '1',

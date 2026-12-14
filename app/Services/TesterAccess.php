@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -107,25 +108,31 @@ class TesterAccess
         $session = $request->session();
         $previousPersona = $session->get(self::SESSION_PERSONA);
 
-        $session->put(self::SESSION_ORIGIN, $origin->id);
-        Auth::login($persona);
-        $session->regenerate();
-        $session->put(self::SESSION_PERSONA, $key);
-
         $action = $previousPersona === null ? 'tester_role_start' : 'tester_role_switch';
         $description = $previousPersona === null
             ? "Administrator {$origin->name} memulai sesi Uji sebagai '{$key}'"
             : "Administrator {$origin->name} berpindah peran uji dari '{$previousPersona}' ke '{$key}'";
 
-        $this->recordAudit($action, $description, $origin->id, [
-            'origin_admin_id' => $origin->id,
-            'origin_admin_name' => $origin->name,
-            'persona_key' => $key,
-            'persona_user_id' => $persona->id,
-            'persona_role' => $persona->role,
-            'persona_name' => $persona->name,
-            'previous_persona' => $previousPersona,
-        ]);
+        // Audit wajib berhasil sebelum identitas Auth atau penanda sesi diubah.
+        try {
+            ActivityLog::record($action, $description, $origin->id, [
+                'origin_admin_id' => $origin->id,
+                'origin_admin_name' => $origin->name,
+                'persona_key' => $key,
+                'persona_user_id' => $persona->id,
+                'persona_role' => $persona->role,
+                'persona_name' => $persona->name,
+                'previous_persona' => $previousPersona,
+            ]);
+        } catch (\Throwable $e) {
+            $this->logAuditFailure($action, $origin->id, $key, $persona->role, $e);
+            abort(500, 'Perpindahan peran uji dibatalkan karena pencatatan audit gagal.');
+        }
+
+        $session->put(self::SESSION_ORIGIN, $origin->id);
+        Auth::login($persona);
+        $session->regenerate();
+        $session->put(self::SESSION_PERSONA, $key);
 
         return $persona;
     }
@@ -156,7 +163,7 @@ class TesterAccess
         $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
         $session->regenerate();
 
-        $this->recordAudit(
+        $this->recordAuditBestEffort(
             'tester_role_return',
             "Administrator {$origin->name} kembali dari sesi Uji sebagai '{$personaKey}'",
             $origin->id,
@@ -167,7 +174,9 @@ class TesterAccess
                 'persona_user_id' => $current?->id,
                 'persona_role' => $current?->role,
                 'persona_name' => $current?->name,
-            ]
+            ],
+            $personaKey,
+            $current?->role
         );
 
         return $origin;
@@ -216,26 +225,32 @@ class TesterAccess
         $origin = $originId ? User::find($originId) : null;
 
         $auditUserId = $origin?->id ?? ($current && User::whereKey($current->id)->exists() ? $current->id : null);
-        $this->recordAudit(
-            'tester_role_end',
-            "Sesi Uji sebagai berakhir ({$reason})",
-            $auditUserId,
-            [
-                'origin_admin_id' => $originId,
-                'origin_admin_name' => $origin?->name,
-                'persona_key' => $personaKey,
-                'persona_user_id' => $current?->id,
-                'persona_role' => $current?->role,
-                'persona_name' => $current?->name,
-                'reason' => $reason,
-            ]
-        );
-
-        Auth::logout();
-        if ($session) {
-            $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
-            $session->invalidate();
-            $session->regenerateToken();
+        try {
+            $this->recordAuditBestEffort(
+                'tester_role_end',
+                "Sesi Uji sebagai berakhir ({$reason})",
+                $auditUserId,
+                [
+                    'origin_admin_id' => $originId,
+                    'origin_admin_name' => $origin?->name,
+                    'persona_key' => $personaKey,
+                    'persona_user_id' => $current?->id,
+                    'persona_role' => $current?->role,
+                    'persona_name' => $current?->name,
+                    'reason' => $reason,
+                ],
+                $personaKey,
+                $current?->role,
+                $reason,
+                $originId
+            );
+        } finally {
+            Auth::logout();
+            if ($session) {
+                $session->forget([self::SESSION_ORIGIN, self::SESSION_PERSONA]);
+                $session->invalidate();
+                $session->regenerateToken();
+            }
         }
     }
 
@@ -355,14 +370,42 @@ class TesterAccess
         return Schema::hasColumn('users', 'tester_kind');
     }
 
-    private function recordAudit(string $action, string $description, ?int $userId, array $properties): void
-    {
+    private function recordAuditBestEffort(
+        string $action,
+        string $description,
+        ?int $userId,
+        array $properties,
+        ?string $personaKey = null,
+        ?string $personaRole = null,
+        ?string $reason = null,
+        mixed $originId = null
+    ): void {
         try {
-            if (Schema::hasTable('activity_logs')) {
-                ActivityLog::record($action, $description, $userId, $properties);
-            }
+            ActivityLog::record($action, $description, $userId, $properties);
         } catch (\Throwable $e) {
-            // Audit gagal tidak boleh menggagalkan pembatasan keamanan sesi.
+            $this->logAuditFailure($action, $originId ?? $userId, $personaKey, $personaRole, $e, $reason);
+        }
+    }
+
+    private function logAuditFailure(
+        string $action,
+        mixed $originAdminId,
+        ?string $personaKey,
+        ?string $personaRole,
+        \Throwable $e,
+        ?string $reason = null
+    ): void {
+        try {
+            Log::error('[UAT] Gagal mencatat audit impersonasi', array_filter([
+                'action' => $action,
+                'origin_admin_id' => $originAdminId,
+                'persona_key' => $personaKey,
+                'persona_role' => $personaRole,
+                'reason' => $reason,
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ], fn ($v) => $v !== null));
+        } catch (\Throwable) {
         }
     }
 }

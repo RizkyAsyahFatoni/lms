@@ -2,12 +2,9 @@
 
 namespace App\Console\Commands;
 
-use App\Models\ActivityLog;
 use App\Models\User;
+use App\Services\AdminBootstrapService;
 use Illuminate\Console\Command;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -16,7 +13,7 @@ use Illuminate\Validation\Rules\Password;
  * Membuat akun Administrator reguler pertama secara interaktif dari terminal.
  *
  * Tidak menerima sandi lewat argumen baris perintah, tidak mencetak sandi ke terminal/log,
- * dan berhenti tanpa mengubah data jika Administrator reguler aktif sudah ada atau email bentrok.
+ * dan penguncian database baru diambil setelah seluruh input interaktif selesai.
  */
 class BootstrapFirstAdmin extends Command
 {
@@ -24,7 +21,7 @@ class BootstrapFirstAdmin extends Command
 
     protected $description = 'Buat satu akun Administrator reguler aktif pertama secara interaktif (untuk login UAT/awal)';
 
-    public function handle(): int
+    public function handle(AdminBootstrapService $bootstrap): int
     {
         if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'tester_kind')) {
             $this->error('Skema users.tester_kind belum siap. Jalankan php artisan migrate --force terlebih dahulu.');
@@ -75,53 +72,17 @@ class BootstrapFirstAdmin extends Command
             return self::FAILURE;
         }
 
-        try {
-            $result = DB::transaction(function () use ($name, $email, $password) {
-                // Re-check dengan lock agar pemanggilan ulang / bersamaan tetap konsisten.
-                if (User::activeRegularAdmins()->lockForUpdate()->exists()) {
-                    return ['error' => 'Bootstrap dihentikan: sudah ada Administrator reguler aktif. Tidak ada akun yang dibuat atau diubah.'];
-                }
+        // Penguncian baru diambil di sini setelah input interaktif selesai.
+        $result = $bootstrap->createFirstAdmin($name, $email, $password);
 
-                $conflict = User::whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
-                if ($conflict !== null) {
-                    return ['error' => "Bootstrap dihentikan: email '{$email}' sudah digunakan akun lain (id {$conflict->id}). Tidak ada akun yang diubah."];
-                }
-
-                $admin = new User;
-                $admin->forceFill([
-                    'name' => $name,
-                    'email' => $email,
-                    'password' => Hash::make($password),
-                    'role' => 'admin',
-                    'is_active' => true,
-                    'tester_kind' => null,
-                ])->save();
-
-                if (Schema::hasTable('activity_logs')) {
-                    ActivityLog::record(
-                        'admin_bootstrap',
-                        "Bootstrap Administrator reguler pertama dibuat ({$admin->email})",
-                        $admin->id,
-                        ['admin_id' => $admin->id, 'role' => 'admin', 'via' => 'artisan']
-                    );
-                }
-
-                return ['admin' => $admin];
-            });
-        } catch (QueryException $e) {
-            $this->error('Bootstrap gagal karena benturan atau kondisi database bersamaan. Tidak ada akun yang diubah.');
-
-            return self::FAILURE;
-        }
-
-        if (isset($result['error'])) {
-            $this->error($result['error']);
+        if (! ($result['ok'] ?? false)) {
+            $this->error((string) ($result['error'] ?? 'Bootstrap gagal. Tidak ada akun yang diubah.'));
 
             return self::FAILURE;
         }
 
         /** @var User $admin */
-        $admin = $result['admin'];
+        $admin = $result['user'];
         $this->info("Administrator reguler berhasil dibuat (id {$admin->id}, email {$admin->email}, role {$admin->role}). Kata sandi di-hash dan tidak dicetak.");
 
         return self::SUCCESS;

@@ -63,7 +63,7 @@ class JpService
     /** Default target JP per year */
     public static function getDefaultTargetJp(): int
     {
-        $setting = AppSetting::first();
+        $setting = AppSetting::query()->orderBy('id')->first();
         return $setting->jp_default_target ?? 20;
     }
 

@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\SingletonSetting;
 
 class AppSetting extends Model
 {
     use HasFactory;
+    use SingletonSetting;
 
     protected $fillable = [
         'app_name',
@@ -87,7 +89,7 @@ class AppSetting extends Model
      */
     public static function getSettings(): self
     {
-        return static::query()->first() ?? static::create([
+        return static::resolveSingleton([
             'app_name' => 'LMS KAB Berau',
             'tagline' => 'Ekosistem Pembelajaran Mandiri Aparatur Sipil Negara Kabupaten Berau',
             'badge_text' => 'OFFICIAL',

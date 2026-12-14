@@ -435,7 +435,7 @@ class ImportLmsContent extends Command
             if (! $pending) {
                 $q = DB::table($table);
                 if ($singleton) {
-                    $q->where('id', 1);
+                    $q->orderBy('id');
                 } else {
                     foreach ($spec['natural'] as $nc) {
                         $desired[$nc] === null ? $q->whereNull($nc) : $q->where($nc, $desired[$nc]);
@@ -459,13 +459,7 @@ class ImportLmsContent extends Command
                     if ($hasTs[1]) {
                         $ins['updated_at'] = $row['updated_at'] ?? now();
                     }
-                    if ($singleton) {
-                        $ins['id'] = 1;
-                    }
-                    $id = $singleton ? 1 : DB::table($table)->insertGetId($ins);
-                    if ($singleton) {
-                        DB::table($table)->insert($ins);
-                    }
+                    $id = DB::table($table)->insertGetId($ins);
                     $this->map[$table][$srcId] = ['state' => 'real', 'id' => (int) $id];
                 } else {
                     $this->map[$table][$srcId] = ['state' => 'new', 'id' => null];
@@ -498,7 +492,7 @@ class ImportLmsContent extends Command
                     if ($hasTs[1]) {
                         $upd['updated_at'] = now();
                     }
-                    DB::table($table)->where('id', 1)->update($upd);
+                    DB::table($table)->where('id', $existing->id)->update($upd);
                 }
                 $this->map[$table][$srcId] = ['state' => 'real', 'id' => (int) $existing->id];
 
@@ -528,7 +522,7 @@ class ImportLmsContent extends Command
     private function keyLabel(array $spec, array $row): string
     {
         if ($spec['singleton'] ?? false) {
-            return 'baris tunggal (id=1)';
+            return 'baris tunggal';
         }
         $parts = [];
         foreach ($spec['natural'] as $nc) {

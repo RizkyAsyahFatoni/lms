@@ -65,7 +65,7 @@ class JpReportController extends Controller
 
         $asnReport = $this->jpService->getAsnJpReport($filters);
         $opdReport = $this->jpService->getOpdJpReport($filters);
-        $appSetting = AppSetting::first();
+        $appSetting = AppSetting::getSettings();
 
         return view('admin.jp.index', [
             'asnReport'     => $asnReport,
@@ -89,7 +89,7 @@ class JpReportController extends Controller
         $this->applyOpdScope($request, $filters);
 
         $report = $this->jpService->getAsnJpReport($filters);
-        $appSetting = AppSetting::first();
+        $appSetting = AppSetting::getSettings();
 
         return view('admin.jp.asn', [
             'report'        => $report,
@@ -112,7 +112,7 @@ class JpReportController extends Controller
         $this->applyOpdScope($request, $filters);
 
         $report = $this->jpService->getOpdJpReport($filters);
-        $appSetting = AppSetting::first();
+        $appSetting = AppSetting::getSettings();
 
         return view('admin.jp.opd', [
             'report'        => $report,
@@ -141,7 +141,7 @@ class JpReportController extends Controller
 
         $summary    = $this->jpService->getUserJpSummary($user, $year, $periodType, $startDate, $endDate);
         $activities = $this->jpService->getUserJpActivities($user, $year, $periodType, $startDate, $endDate);
-        $appSetting = AppSetting::first();
+        $appSetting = AppSetting::getSettings();
 
         return view('admin.jp.detail_asn', [
             'targetUser'    => $user,
@@ -229,7 +229,7 @@ class JpReportController extends Controller
 
         $asnReport = $this->jpService->getAsnJpReport($filters);
         $opdReport = $this->jpService->getOpdJpReport($filters);
-        $appSetting = AppSetting::first();
+        $appSetting = AppSetting::getSettings();
 
         return view('admin.jp.print', [
             'type'          => $type,

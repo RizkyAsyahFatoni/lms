@@ -184,7 +184,7 @@ class ExportLmsContent extends Command
             'quiz_questions' => $in('quiz_id', 'quizzes'),
             'assignments' => $in('lesson_id', 'lessons'),
             'article_attachments' => $in('article_id', 'articles'),
-            'app_settings' => 'id = 1',
+            'app_settings' => 'id = (SELECT MIN(id) FROM "app_settings")',
             default => null,
         };
     }

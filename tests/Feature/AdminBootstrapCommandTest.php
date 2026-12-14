@@ -95,6 +95,52 @@ class AdminBootstrapCommandTest extends TestCase
         $this->assertSame($snapshot, User::orderBy('id')->get()->map(fn (User $u) => $u->getAttributes())->all());
     }
 
+    public function test_bootstrap_stops_for_all_active_regular_admin_role_aliases(): void
+    {
+        foreach (['admin', 'super_admin', 'bkpsdm'] as $alias) {
+            User::whereIn('role', ['admin', 'super_admin', 'bkpsdm'])
+                ->whereNull('tester_kind')
+                ->delete();
+
+            $existing = new User;
+            $existing->forceFill([
+                'name' => 'Existing '.$alias,
+                'email' => "existing-{$alias}@beraukab.go.id",
+                'password' => Hash::make('Admin-Berau-Aman-2026!'),
+                'role' => $alias,
+                'is_active' => true,
+                'tester_kind' => null,
+            ])->save();
+
+            $snapshot = User::orderBy('id')->get()->map(fn (User $u) => $u->getAttributes())->all();
+
+            $this->artisan('lms:admin-bootstrap')
+                ->expectsOutputToContain('sudah ada Administrator reguler aktif')
+                ->assertExitCode(1);
+
+            $this->assertSame($snapshot, User::orderBy('id')->get()->map(fn (User $u) => $u->getAttributes())->all(), "alias {$alias} harus menghentikan bootstrap");
+        }
+
+        // Akun admin nonaktif bukan Administrator reguler aktif: bootstrap tetap boleh berjalan.
+        User::whereIn('role', ['admin', 'super_admin', 'bkpsdm'])->whereNull('tester_kind')->delete();
+        $inactive = new User;
+        $inactive->forceFill([
+            'name' => 'Inactive Admin',
+            'email' => 'inactive-admin@beraukab.go.id',
+            'password' => Hash::make('Admin-Berau-Aman-2026!'),
+            'role' => 'bkpsdm',
+            'is_active' => false,
+            'tester_kind' => null,
+        ])->save();
+
+        $this->artisan('lms:admin-bootstrap')
+            ->expectsQuestion('Nama lengkap Administrator', 'Admin Pengganti')
+            ->expectsQuestion('Email Administrator', 'admin-pengganti@beraukab.go.id')
+            ->expectsQuestion('Kata sandi Administrator (minimal 12 karakter)', 'Admin-Berau-Aman-2026!')
+            ->expectsQuestion('Konfirmasi kata sandi Administrator', 'Admin-Berau-Aman-2026!')
+            ->assertExitCode(0);
+    }
+
     public function test_bootstrap_refuses_case_insensitive_email_conflict_including_legacy_tester_and_personas(): void
     {
         foreach (['LMS@BERAU.COM', 'Persona-Admin@Tester.Invalid'] as $conflictEmail) {

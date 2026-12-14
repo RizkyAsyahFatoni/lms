@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\SingletonSetting;
 
 class GoogleSetting extends Model
 {
     use HasFactory;
+    use SingletonSetting;
 
     protected $fillable = [
         'is_active',
@@ -28,7 +30,7 @@ class GoogleSetting extends Model
      */
     public static function getSettings(): self
     {
-        return static::query()->first() ?? static::create([
+        return static::resolveSingleton([
             'is_active' => true,
             'client_id' => '1029384756-demo-apps.apps.googleusercontent.com',
             'client_secret' => 'GOCSPX-demoGoogleClientSecret2026',

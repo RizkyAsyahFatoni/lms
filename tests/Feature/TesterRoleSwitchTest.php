@@ -386,4 +386,131 @@ class TesterRoleSwitchTest extends TestCase
         $this->post('/login', ['email' => $persona->email, 'password' => 'Password-Persona-Uji-1'])->assertSessionHasErrors('email');
         $this->assertGuest();
     }
+
+    public function test_audit_failure_during_start_or_switch_rejects_switch_and_preserves_previous_session(): void
+    {
+        $this->vpsUatMode();
+        $admin = $this->regularUser('admin');
+        $this->actingAs($admin);
+
+        $recordedLogs = [];
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $event) use (&$recordedLogs) {
+            $recordedLogs[] = $event;
+        });
+
+        // 1. Kegagalan audit saat memulai sesi Uji sebagai (tester_role_start) menolak perpindahan & mempertahankan admin.
+        ActivityLog::creating(function () {
+            throw new \RuntimeException('Simulasi gagal tulis audit log saat mulai');
+        });
+        try {
+            $this->withSession(['uat_sentinel' => 'admin-stay'])
+                ->post(route('tester.switch', 'peserta'))
+                ->assertStatus(500);
+        } finally {
+            ActivityLog::flushEventListeners();
+            ActivityLog::boot();
+        }
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertSame('admin-stay', session('uat_sentinel'));
+        $this->assertNull(session(TesterAccess::SESSION_ORIGIN));
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+
+        // 2. Mulai sesi peserta secara sah, lalu gagalkan audit saat berpindah ke pimpinan (tester_role_switch).
+        $this->post(route('tester.switch', 'peserta'))->assertRedirect(route('dashboard'));
+        $pesertaUser = auth()->user();
+
+        // Uji juga langsung di level TesterAccess bahwa session()->getId() tidak ikut berubah saat ditolak.
+        $directStore = new \Illuminate\Session\Store('uat-direct', new \Illuminate\Session\ArraySessionHandler(120));
+        $directStore->start();
+        $directReq = \Illuminate\Http\Request::create('/tester/switch/pimpinan', 'POST');
+        $directReq->setLaravelSession($directStore);
+        $directReq->session()->put(TesterAccess::SESSION_ORIGIN, $admin->id);
+        $directReq->session()->put(TesterAccess::SESSION_PERSONA, 'peserta');
+        $directSessionId = $directReq->session()->getId();
+
+        ActivityLog::creating(function () {
+            throw new \RuntimeException('Simulasi gagal tulis audit log saat pindah peran');
+        });
+        try {
+            $this->post(route('tester.switch', 'pimpinan'))->assertStatus(500);
+
+            try {
+                app(TesterAccess::class)->switchTo($directReq, 'pimpinan');
+                $this->fail('Seharusnya melempar HttpException 500 saat audit gagal');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame(500, $e->getStatusCode());
+            }
+        } finally {
+            ActivityLog::flushEventListeners();
+            ActivityLog::boot();
+        }
+
+        $this->assertAuthenticatedAs($pesertaUser);
+        $this->assertSame($directSessionId, $directReq->session()->getId());
+        $this->assertSame($admin->id, session(TesterAccess::SESSION_ORIGIN));
+        $this->assertSame('peserta', session(TesterAccess::SESSION_PERSONA));
+        $this->assertSame($admin->id, $directReq->session()->get(TesterAccess::SESSION_ORIGIN));
+        $this->assertSame('peserta', $directReq->session()->get(TesterAccess::SESSION_PERSONA));
+
+        $uatErrorLogs = array_values(array_filter($recordedLogs, fn ($e) => str_contains($e->message, '[UAT] Gagal mencatat audit impersonasi')));
+        $this->assertCount(3, $uatErrorLogs);
+        $this->assertSame('tester_role_start', $uatErrorLogs[0]->context['action'] ?? null);
+        $this->assertSame('tester_role_switch', $uatErrorLogs[1]->context['action'] ?? null);
+        $this->assertSame('tester_role_switch', $uatErrorLogs[2]->context['action'] ?? null);
+    }
+
+    public function test_audit_failure_during_logout_or_revocation_still_ends_session_and_logs_without_credentials(): void
+    {
+        $this->vpsUatMode();
+        $admin = $this->regularUser('admin');
+        $recordedLogs = [];
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $event) use (&$recordedLogs) {
+            $recordedLogs[] = $event;
+        });
+
+        // 1. Gagal audit saat logout di tengah impersonasi: sesi tetap berakhir & kegagalan operasional dicatat tanpa kredensial.
+        $this->actingAs($admin)->post(route('tester.switch', 'peserta'))->assertRedirect();
+        ActivityLog::creating(function () {
+            throw new \RuntimeException('Simulasi gagal audit saat logout');
+        });
+        try {
+            $this->post(route('logout'))->assertRedirect(route('home'));
+        } finally {
+            ActivityLog::flushEventListeners();
+            ActivityLog::boot();
+        }
+
+        $this->assertGuest();
+        $this->assertNull(session(TesterAccess::SESSION_ORIGIN));
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+
+        // 2. Gagal audit saat pencabutan izin (ValidateTesterSession): sesi tetap berakhir & kegagalan dicatat tanpa kredensial.
+        $this->actingAs($admin)->post(route('tester.switch', 'admin'))->assertRedirect();
+        $admin->forceFill(['is_active' => false])->save();
+
+        ActivityLog::creating(function () {
+            throw new \RuntimeException('Simulasi gagal audit saat pencabutan izin');
+        });
+        try {
+            $this->get('/admin')->assertRedirect(route('login'));
+        } finally {
+            ActivityLog::flushEventListeners();
+            ActivityLog::boot();
+        }
+
+        $this->assertGuest();
+        $this->assertNull(session(TesterAccess::SESSION_ORIGIN));
+        $this->assertNull(session(TesterAccess::SESSION_PERSONA));
+
+        $uatErrorLogs = array_values(array_filter($recordedLogs, fn ($e) => str_contains($e->message, '[UAT] Gagal mencatat audit impersonasi')));
+        $this->assertGreaterThanOrEqual(2, count($uatErrorLogs));
+        foreach ($uatErrorLogs as $entry) {
+            $encoded = json_encode([$entry->message, $entry->context]);
+            $this->assertStringNotContainsString(self::ADMIN_PASSWORD, $encoded);
+            $this->assertArrayNotHasKey('password', $entry->context);
+            $this->assertArrayNotHasKey('token', $entry->context);
+            $this->assertSame('tester_role_end', $entry->context['action'] ?? null);
+        }
+    }
 }

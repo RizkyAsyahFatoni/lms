@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\SingletonSetting;
 
 class SsoSetting extends Model
 {
     use HasFactory;
+    use SingletonSetting;
 
     protected $fillable = [
         'is_active',
@@ -33,7 +35,7 @@ class SsoSetting extends Model
      */
     public static function getSettings(): self
     {
-        return static::query()->first() ?? static::create([
+        return static::resolveSingleton([
             'is_active' => false,
             'provider_name' => 'SSO ASN Instansi Daerah',
             'client_id' => '',
