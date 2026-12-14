@@ -405,17 +405,17 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
                 
                 <!-- Col 1: Brand Info & Address -->
-                <div class="space-y-3">
-                    <div class="flex items-center gap-2.5">
-                        @if($appSetting && $appSetting->logo_path)
-                            <img src="{{ $appSetting->logo_url }}" class="h-8 w-auto max-w-[150px] object-contain" alt="{{ $appSetting->app_name }}">
-                        @else
+                <div class="space-y-3 min-w-0">
+                    @if($appSetting && $appSetting->logo_path)
+                        <img src="{{ $appSetting->logo_url }}" class="block w-[200px] max-w-full h-auto md:w-[240px]" alt="{{ $appSetting->app_name }}">
+                    @else
+                        <div class="flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#26572A] to-[#309194] flex items-center justify-center text-white font-black text-sm shadow-sm">
                                 S
                             </div>
                             <span class="font-black text-slate-900 tracking-tight text-base">SIKOMPETEN <span class="text-[#309194]">BERAU</span></span>
-                        @endif
-                    </div>
+                        </div>
+                    @endif
                     <p class="text-slate-500 leading-relaxed text-xs">
                         {{ $appSetting->footer_description ?? 'Platform pengembangan kompetensi terpadu bagi ASN, PPPK, dan seluruh aparatur perangkat daerah Pemerintah Kabupaten Berau.' }}
                     </p>
