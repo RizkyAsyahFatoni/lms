@@ -270,12 +270,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/settings/jp', [\App\Http\Controllers\Admin\SettingsController::class, 'updateJp'])->name('settings.jp.update');
         Route::post('/settings/layout', [\App\Http\Controllers\Admin\SettingsController::class, 'updateLayout'])->name('settings.layout.update');
         Route::post('/settings/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('settings.reset-logo');
+        Route::post('/settings/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('settings.reset-square-logo');
         Route::post('/settings/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('settings.reset-favicon');
 
         // Aliases for backwards-compatibility
         Route::get('/branding', fn() => redirect()->route('admin.settings.index', ['tab' => 'identity']))->name('branding.index');
         Route::post('/branding', [\App\Http\Controllers\Admin\SettingsController::class, 'updateIdentity'])->name('branding.update');
         Route::post('/branding/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('branding.reset-logo');
+        Route::post('/branding/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('branding.reset-square-logo');
         Route::post('/branding/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('branding.reset-favicon');
         Route::get('/footer', fn() => redirect()->route('admin.settings.index', ['tab' => 'footer']))->name('footer.index');
         Route::post('/footer', [\App\Http\Controllers\Admin\SettingsController::class, 'updateFooter'])->name('footer.update');

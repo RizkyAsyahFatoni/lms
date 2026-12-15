@@ -11,11 +11,14 @@ class AppSetting extends Model
     use HasFactory;
     use SingletonSetting;
 
+    public const DEFAULT_SQUARE_LOGO_PATH = 'images/branding/sikompeten-berau-square.webp';
+
     protected $fillable = [
         'app_name',
         'tagline',
         'badge_text',
         'logo_path',
+        'square_logo_path',
         'favicon_path',
         'primary_color',
         'featured_grid_layout',
@@ -94,6 +97,7 @@ class AppSetting extends Model
             'tagline' => 'Ekosistem Pembelajaran Mandiri Aparatur Sipil Negara Kabupaten Berau',
             'badge_text' => 'OFFICIAL',
             'logo_path' => null,
+            'square_logo_path' => null,
             'favicon_path' => null,
             'primary_color' => '#0f766e',
             'footer_description' => 'Platform pembelajaran mandiri dan pemenuhan jam pelajaran (JP) terintegrasi bagi aparatur pemerintah di lingkungan Pemerintah Kabupaten Berau.',
@@ -113,6 +117,32 @@ class AppSetting extends Model
             return asset($this->logo_path);
         }
         return null;
+    }
+
+    /**
+     * Apakah logo persegi kustom terpasang dan berkasnya tersedia di public/.
+     */
+    public function hasCustomSquareLogo(): bool
+    {
+        $path = trim((string) ($this->square_logo_path ?? ''));
+        if ($path === '') {
+            return false;
+        }
+
+        return is_file(public_path($path));
+    }
+
+    /**
+     * URL bersama untuk logo persegi pada footer publik dan halaman login.
+     * Fallback otomatis ke aset persegi bawaan bila kosong, hasil reset, atau berkas hilang.
+     */
+    public function getSquareLogoUrlAttribute(): string
+    {
+        if ($this->hasCustomSquareLogo()) {
+            return asset($this->square_logo_path);
+        }
+
+        return asset(self::DEFAULT_SQUARE_LOGO_PATH);
     }
 
     /**

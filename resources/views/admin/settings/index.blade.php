@@ -12,6 +12,7 @@
          tagline: '{{ addslashes($setting->tagline) }}',
          badgeText: '{{ addslashes($setting->badge_text ?? 'PRO') }}',
          logoPreview: '{{ $setting->logo_url ? $setting->logo_url : asset('images/logo.svg') }}',
+         squareLogoPreview: '{{ $setting->square_logo_url }}',
          faviconPreview: '{{ $setting->favicon_url ? $setting->favicon_url : asset('favicon.svg') }}',
 
          // Footer state
@@ -29,6 +30,12 @@
              const file = event.target.files[0];
              if (file) {
                  this.logoPreview = URL.createObjectURL(file);
+             }
+         },
+         previewSquareLogo(event) {
+             const file = event.target.files[0];
+             if (file) {
+                 this.squareLogoPreview = URL.createObjectURL(file);
              }
          },
          previewFavicon(event) {
@@ -236,6 +243,44 @@
                                        @change="previewLogo($event)"
                                        class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-brand-700 file:cursor-pointer cursor-pointer">
                                 <p class="text-[10px] text-slate-400 mt-1">Jika tidak diunggah, logo vektor resmi LMS KAB Berau akan otomatis digunakan.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section: Square Logo Upload (Footer & Login) -->
+                    <div data-square-logo-field class="pt-4 border-t border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <div>
+                                <label for="square_logo" class="block text-xs font-bold uppercase tracking-wider text-slate-700">Logo Persegi (Footer &amp; Login)</label>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Ditampilkan pada footer dan halaman login. Disarankan 512 × 512 px.</p>
+                            </div>
+
+                            @if($setting->square_logo_path)
+                                <button type="submit"
+                                        formaction="{{ route('admin.settings.reset-square-logo') }}"
+                                        formnovalidate
+                                        data-reset-square-logo
+                                        class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline">
+                                    ↺ Reset Logo Persegi ke Bawaan
+                                </button>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-4 p-3.5 rounded-xl border {{ $errors->has('square_logo') ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-slate-50' }}">
+                            <div class="w-16 h-16 rounded-xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0 shadow-2xs">
+                                <img :src="squareLogoPreview" alt="Pratinjau Logo Persegi" data-square-logo-preview class="w-full h-full object-contain">
+                            </div>
+
+                            <div class="flex-1 min-w-0">
+                                <input id="square_logo"
+                                       type="file"
+                                       name="square_logo"
+                                       accept="image/png,image/jpeg,image/webp"
+                                       @change="previewSquareLogo($event)"
+                                       class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-brand-700 file:cursor-pointer cursor-pointer">
+                                @error('square_logo')
+                                    <p role="alert" class="text-[11px] text-rose-600 font-semibold mt-1.5">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     </div>

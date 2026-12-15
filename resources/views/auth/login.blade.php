@@ -15,7 +15,7 @@
         
         <!-- Header -->
         <div class="text-center max-w-xl mx-auto space-y-2.5">
-            <img src="{{ asset('images/branding/sikompeten-berau-square.webp') }}"
+            <img src="{{ $appSetting?->square_logo_url ?? asset(\App\Models\AppSetting::DEFAULT_SQUARE_LOGO_PATH) }}"
                  class="block w-[112px] h-[112px] sm:w-[144px] sm:h-[144px] mx-auto object-contain"
                  alt="{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}">
             <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Portal Masuk {{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}</h1>

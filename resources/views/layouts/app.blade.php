@@ -437,90 +437,96 @@
 
     <!-- Main Footer -->
     <footer class="bg-white border-t border-slate-200/80 mt-16 text-slate-600 text-xs">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-                
-                <!-- Col 1: Brand Info & Address -->
-                <div class="space-y-3 min-w-0">
-                    <img src="{{ asset('images/branding/sikompeten-berau-square.webp') }}"
-                         class="block w-[128px] h-[128px] md:w-[160px] md:h-[160px] max-w-full object-contain"
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,35%)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-8 xl:gap-10">
+
+                <!-- Col 1: Brand Identity, Description, Address & Social -->
+                <div class="min-w-0 grid grid-cols-[80px_minmax(0,1fr)] xl:grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-3 items-start content-start">
+                    <img src="{{ $appSetting?->square_logo_url ?? asset(\App\Models\AppSetting::DEFAULT_SQUARE_LOGO_PATH) }}"
+                         class="col-start-1 row-start-1 xl:row-span-2 block w-[80px] h-[80px] xl:w-[112px] xl:h-[112px] max-w-full object-contain"
                          alt="{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}">
-                    <p class="text-slate-500 leading-relaxed text-xs">
+
+                    <p class="col-start-2 row-start-1 text-slate-600 leading-relaxed text-xs break-words">
                         {{ $appSetting->footer_description ?? 'Platform pengembangan kompetensi terpadu bagi ASN, PPPK, dan seluruh aparatur perangkat daerah Pemerintah Kabupaten Berau.' }}
                     </p>
-                    @if($appSetting && $appSetting->footer_address)
-                        <div class="flex items-start gap-1.5 text-slate-400 text-[11px] pt-1">
-                            <svg class="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            <span>{{ $appSetting->footer_address }}</span>
-                        </div>
-                    @endif
 
-                    <!-- Social Media Links -->
-                    <div class="flex items-center gap-2 pt-2">
-                        @if($appSetting && $appSetting->social_instagram)
-                            <a href="{{ $appSetting->social_instagram }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-pink-50 hover:text-pink-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="Instagram">IG</a>
+                    <div class="col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2 space-y-2.5 min-w-0">
+                        @if($appSetting && $appSetting->footer_address)
+                            <div class="flex items-start gap-1.5 text-slate-500 text-[11px] leading-relaxed">
+                                <svg class="w-3.5 h-3.5 text-brand-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                <span class="break-words">{{ $appSetting->footer_address }}</span>
+                            </div>
                         @endif
-                        @if($appSetting && $appSetting->social_youtube)
-                            <a href="{{ $appSetting->social_youtube }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="YouTube">YT</a>
-                        @endif
-                        @if($appSetting && $appSetting->social_linkedin)
-                            <a href="{{ $appSetting->social_linkedin }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="LinkedIn">IN</a>
-                        @endif
-                        @if($appSetting && $appSetting->social_tiktok)
-                            <a href="{{ $appSetting->social_tiktok }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition font-bold text-[10px]" title="TikTok">TT</a>
-                        @endif
-                        @if($appSetting && $appSetting->social_twitter)
-                            <a href="{{ $appSetting->social_twitter }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 flex items-center justify-center transition font-bold text-[10px]" title="Twitter / X">𝕏</a>
-                        @endif
-                        @if($appSetting && $appSetting->social_facebook)
-                            <a href="{{ $appSetting->social_facebook }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="Facebook">FB</a>
+
+                        <!-- Social Media Links -->
+                        @if($appSetting && ($appSetting->social_instagram || $appSetting->social_youtube || $appSetting->social_linkedin || $appSetting->social_tiktok || $appSetting->social_twitter || $appSetting->social_facebook))
+                            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                @if($appSetting->social_instagram)
+                                    <a href="{{ $appSetting->social_instagram }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-pink-50 hover:text-pink-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="Instagram">IG</a>
+                                @endif
+                                @if($appSetting->social_youtube)
+                                    <a href="{{ $appSetting->social_youtube }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="YouTube">YT</a>
+                                @endif
+                                @if($appSetting->social_linkedin)
+                                    <a href="{{ $appSetting->social_linkedin }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="LinkedIn">IN</a>
+                                @endif
+                                @if($appSetting->social_tiktok)
+                                    <a href="{{ $appSetting->social_tiktok }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition font-bold text-[10px]" title="TikTok">TT</a>
+                                @endif
+                                @if($appSetting->social_twitter)
+                                    <a href="{{ $appSetting->social_twitter }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 flex items-center justify-center transition font-bold text-[10px]" title="Twitter / X">𝕏</a>
+                                @endif
+                                @if($appSetting->social_facebook)
+                                    <a href="{{ $appSetting->social_facebook }}" target="_blank" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 flex items-center justify-center transition font-bold text-[10px]" title="Facebook">FB</a>
+                                @endif
+                            </div>
                         @endif
                     </div>
                 </div>
 
                 <!-- Col 2: Kurikulum & Kategori -->
-                <div class="space-y-3">
-                    <h4 class="font-semibold text-slate-900 tracking-tight text-xs uppercase">Kurikulum & Program</h4>
-                    <ul class="space-y-2 text-slate-500">
-                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-digital-spbe']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Digital & SPBE</a></li>
+                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
+                    <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Kurikulum &amp; Program</h4>
+                    <ul class="space-y-2 text-slate-600">
+                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-digital-spbe']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Digital &amp; SPBE</a></li>
                         <li><a href="{{ route('courses.index', ['category' => 'kompetensi-manajerial']) }}" class="hover:text-brand-600 transition">Kompetensi Manajerial ASN</a></li>
-                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-umum']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Umum & Keuangan</a></li>
-                        <li><a href="{{ route('courses.index', ['category' => 'mandatory-pelatihan-wajib']) }}" class="hover:text-brand-600 transition">Mandatory & Pelatihan Wajib</a></li>
+                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-umum']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Umum &amp; Keuangan</a></li>
+                        <li><a href="{{ route('courses.index', ['category' => 'mandatory-pelatihan-wajib']) }}" class="hover:text-brand-600 transition">Mandatory &amp; Pelatihan Wajib</a></li>
                         <li><a href="{{ route('trainer.register') }}" class="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 transition"><span>🎓 Gabung Sebagai Trainer</span> <span class="text-[10px]">→</span></a></li>
                     </ul>
                 </div>
 
                 <!-- Col 3: Fitur & Fasilitas -->
-                <div class="space-y-3">
-                    <h4 class="font-semibold text-slate-900 tracking-tight text-xs uppercase">Fasilitas Platform</h4>
-                    <ul class="space-y-2 text-slate-500">
+                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
+                    <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Fasilitas Platform</h4>
+                    <ul class="space-y-2 text-slate-600">
                         <li><a href="#" class="hover:text-brand-600 transition">Sertifikat Digital Terverifikasi QR</a></li>
                         <li><a href="#" class="hover:text-brand-600 transition">Akses Modul Kapan Saja (24/7)</a></li>
                         <li><a href="#" class="hover:text-brand-600 transition">Kurikulum Berstandar Kompetensi Nasional</a></li>
                         <li><a href="{{ route('courses.index') }}" class="hover:text-brand-600 transition">Katalog Modul Pembelajaran</a></li>
-                        <li><a href="{{ route('articles.index') }}" class="hover:text-brand-600 transition">Artikel & Wawasan ASN</a></li>
+                        <li><a href="{{ route('articles.index') }}" class="hover:text-brand-600 transition">Artikel &amp; Wawasan ASN</a></li>
                     </ul>
                 </div>
 
                 <!-- Col 4: Pusat Bantuan & Kontak -->
-                <div class="space-y-3">
-                    <h4 class="font-semibold text-slate-900 tracking-tight text-xs uppercase">Pusat Bantuan</h4>
-                    <p class="text-slate-500 text-xs">
+                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
+                    <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Pusat Bantuan</h4>
+                    <p class="text-slate-500 text-xs leading-relaxed">
                         Memerlukan bantuan pendaftaran atau integrasi instansi? Tim fasilitator kami siap mendampingi.
                     </p>
-                    <div class="space-y-1.5 text-xs text-slate-600 font-medium">
-                        <p class="flex items-center gap-1.5">
-                            <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                            <span>{{ $appSetting->contact_email ?? 'bkpsdm@beraukab.go.id' }}</span>
+                    <div class="space-y-2 text-xs text-slate-600 font-medium">
+                        <p class="flex items-start gap-2">
+                            <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            <span class="break-all">{{ $appSetting->contact_email ?? 'bkpsdm@beraukab.go.id' }}</span>
                         </p>
                         @if($appSetting && $appSetting->contact_phone)
-                            <p class="flex items-center gap-1.5">
-                                <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                            <p class="flex items-start gap-2">
+                                <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
                                 <span>{{ $appSetting->contact_phone }}</span>
                             </p>
                         @endif
-                        <p class="flex items-center gap-1.5 text-[11px] text-slate-400 pt-0.5">
-                            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <p class="flex items-start gap-2 text-[11px] text-slate-400 pt-0.5">
+                            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             <span>Senin - Jumat, 08.00 - 16.00 WIB</span>
                         </p>
                     </div>
@@ -529,14 +535,14 @@
             </div>
 
             <!-- Bottom Copyright -->
-            <div class="border-t border-slate-100 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-400 text-[11px]">
+            <div class="border-t border-slate-200/80 mt-7 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-slate-500 text-[11px]">
                 <p>{{ $appSetting->footer_copyright ?? ('© ' . date('Y') . ' Pemerintah Kabupaten Berau - BKPSDM. Seluruh Hak Cipta Dilindungi.') }}</p>
-                <div class="flex items-center gap-4">
-                    <a href="#" class="hover:text-slate-600 transition">Kebijakan Privasi</a>
-                    <span>•</span>
-                    <a href="#" class="hover:text-slate-600 transition">Syarat & Ketentuan</a>
-                    <span>•</span>
-                    <a href="{{ route('trainer.register') }}" class="hover:text-brand-600 font-semibold transition">Pendaftaran Trainer</a>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium transition">Kebijakan Privasi</a>
+                    <span class="text-slate-300">|</span>
+                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium transition">Syarat &amp; Ketentuan</a>
+                    <span class="text-slate-300">|</span>
+                    <a href="{{ route('trainer.register') }}" class="text-brand-700 hover:text-brand-800 font-semibold transition">Pendaftaran Trainer</a>
                 </div>
             </div>
         </div>
