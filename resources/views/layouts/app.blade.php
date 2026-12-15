@@ -438,19 +438,19 @@
     <!-- Main Footer -->
     <footer class="bg-white border-t border-slate-200/80 mt-16 text-slate-600 text-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,35%)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-8 xl:gap-10">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_minmax(0,1fr)] gap-6 md:gap-8 xl:gap-10">
 
-                <!-- Col 1: Brand Identity, Description, Address & Social -->
-                <div class="min-w-0 grid grid-cols-[80px_minmax(0,1fr)] xl:grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-3 items-start content-start">
+                <!-- Identity Area: Dedicated Square Logo Column + Description, Address & Social -->
+                <div class="md:col-span-2 xl:col-span-1 min-w-0 grid grid-cols-[112px_minmax(0,1fr)] md:grid-cols-[128px_minmax(0,1fr)] xl:grid-cols-[160px_minmax(0,1fr)] gap-x-4 md:gap-x-6 xl:gap-x-7 gap-y-3 items-start content-start">
                     <img src="{{ $appSetting?->square_logo_url ?? asset(\App\Models\AppSetting::DEFAULT_SQUARE_LOGO_PATH) }}"
-                         class="col-start-1 row-start-1 xl:row-span-2 block w-[80px] h-[80px] xl:w-[112px] xl:h-[112px] max-w-full object-contain"
+                         class="col-start-1 row-start-1 md:row-span-2 block w-[112px] h-[112px] md:w-[128px] md:h-[128px] xl:w-[160px] xl:h-[160px] max-w-full object-contain"
                          alt="{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}">
 
                     <p class="col-start-2 row-start-1 text-slate-600 leading-relaxed text-xs break-words">
                         {{ $appSetting->footer_description ?? 'Platform pengembangan kompetensi terpadu bagi ASN, PPPK, dan seluruh aparatur perangkat daerah Pemerintah Kabupaten Berau.' }}
                     </p>
 
-                    <div class="col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2 space-y-2.5 min-w-0">
+                    <div class="col-span-2 md:col-span-1 md:col-start-2 md:row-start-2 space-y-2.5 min-w-0">
                         @if($appSetting && $appSetting->footer_address)
                             <div class="flex items-start gap-1.5 text-slate-500 text-[11px] leading-relaxed">
                                 <svg class="w-3.5 h-3.5 text-brand-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -484,20 +484,8 @@
                     </div>
                 </div>
 
-                <!-- Col 2: Kurikulum & Kategori -->
-                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
-                    <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Kurikulum &amp; Program</h4>
-                    <ul class="space-y-2 text-slate-600">
-                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-digital-spbe']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Digital &amp; SPBE</a></li>
-                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-manajerial']) }}" class="hover:text-brand-600 transition">Kompetensi Manajerial ASN</a></li>
-                        <li><a href="{{ route('courses.index', ['category' => 'kompetensi-teknis-umum']) }}" class="hover:text-brand-600 transition">Kompetensi Teknis Umum &amp; Keuangan</a></li>
-                        <li><a href="{{ route('courses.index', ['category' => 'mandatory-pelatihan-wajib']) }}" class="hover:text-brand-600 transition">Mandatory &amp; Pelatihan Wajib</a></li>
-                        <li><a href="{{ route('trainer.register') }}" class="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 transition"><span>🎓 Gabung Sebagai Trainer</span> <span class="text-[10px]">→</span></a></li>
-                    </ul>
-                </div>
-
-                <!-- Col 3: Fitur & Fasilitas -->
-                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
+                <!-- Fasilitas Platform -->
+                <div class="space-y-3 min-w-0 border-t border-slate-100 pt-6 md:border-t-0 md:pt-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
                     <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Fasilitas Platform</h4>
                     <ul class="space-y-2 text-slate-600">
                         <li><a href="#" class="hover:text-brand-600 transition">Sertifikat Digital Terverifikasi QR</a></li>
@@ -508,8 +496,8 @@
                     </ul>
                 </div>
 
-                <!-- Col 4: Pusat Bantuan & Kontak -->
-                <div class="space-y-3 min-w-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
+                <!-- Pusat Bantuan & Kontak -->
+                <div class="space-y-3 min-w-0 border-t border-slate-100 pt-6 md:border-t-0 md:pt-0 xl:border-l xl:border-slate-200/70 xl:pl-8">
                     <h4 class="font-bold text-slate-900 tracking-tight text-xs uppercase">Pusat Bantuan</h4>
                     <p class="text-slate-500 text-xs leading-relaxed">
                         Memerlukan bantuan pendaftaran atau integrasi instansi? Tim fasilitator kami siap mendampingi.
@@ -537,12 +525,12 @@
             <!-- Bottom Copyright -->
             <div class="border-t border-slate-200/80 mt-7 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-slate-500 text-[11px]">
                 <p>{{ $appSetting->footer_copyright ?? ('© ' . date('Y') . ' Pemerintah Kabupaten Berau - BKPSDM. Seluruh Hak Cipta Dilindungi.') }}</p>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium transition">Kebijakan Privasi</a>
-                    <span class="text-slate-300">|</span>
-                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium transition">Syarat &amp; Ketentuan</a>
-                    <span class="text-slate-300">|</span>
-                    <a href="{{ route('trainer.register') }}" class="text-brand-700 hover:text-brand-800 font-semibold transition">Pendaftaran Trainer</a>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium py-0.5 transition">Kebijakan Privasi</a>
+                    <span class="text-slate-300" aria-hidden="true">•</span>
+                    <a href="#" class="text-brand-700 hover:text-brand-800 font-medium py-0.5 transition">Syarat &amp; Ketentuan</a>
+                    <span class="text-slate-300" aria-hidden="true">•</span>
+                    <a href="{{ route('trainer.register') }}" class="text-brand-700 hover:text-brand-800 font-semibold py-0.5 transition">Pendaftaran Trainer</a>
                 </div>
             </div>
         </div>

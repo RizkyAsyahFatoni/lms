@@ -248,12 +248,6 @@ class BrandingSettingsTest extends TestCase
         foreach ([
             'Deskripsi Footer Uji Lengkap',
             'Jl. Uji Alamat No. 99, Tanjung Redeb',
-            'Kurikulum &amp; Program',
-            'Kompetensi Teknis Digital &amp; SPBE',
-            'Kompetensi Manajerial ASN',
-            'Kompetensi Teknis Umum &amp; Keuangan',
-            'Mandatory &amp; Pelatihan Wajib',
-            'Gabung Sebagai Trainer',
             'Fasilitas Platform',
             'Sertifikat Digital Terverifikasi QR',
             'Akses Modul Kapan Saja (24/7)',
@@ -274,8 +268,20 @@ class BrandingSettingsTest extends TestCase
             $this->assertStringContainsString($expected, $footer);
         }
 
-        // Total tautan: 13 tautan tetap + 2 tautan sosial kondisional = 15.
+        // Kelompok "Kurikulum & Program" beserta 5 tautannya telah dihapus dari footer.
+        foreach ([
+            'Kurikulum &amp; Program',
+            'Kompetensi Teknis Digital',
+            'Kompetensi Manajerial ASN',
+            'Kompetensi Teknis Umum',
+            'Mandatory &amp; Pelatihan Wajib',
+            'Gabung Sebagai Trainer',
+        ] as $removed) {
+            $this->assertStringNotContainsString($removed, $footer);
+        }
+
+        // Total tautan: 8 tautan tetap (5 Fasilitas Platform + 3 baris bawah) + 2 tautan sosial kondisional = 10.
         preg_match_all('/<a\b[^>]*href="([^"]*)"/i', $footer, $links);
-        $this->assertCount(15, $links[1]);
+        $this->assertCount(10, $links[1]);
     }
 }
