@@ -31,6 +31,17 @@ class SsoSetting extends Model
     ];
 
     /**
+     * Apakah SSO aktif dan konfigurasi minimal (Client ID & Authorization URL) lengkap.
+     * Dipakai bersama oleh backend SsoController dan halaman /login agar status selalu konsisten.
+     */
+    public function isReady(): bool
+    {
+        return (bool) $this->is_active
+            && trim((string) $this->authorization_url) !== ''
+            && trim((string) $this->client_id) !== '';
+    }
+
+    /**
      * Singleton instance helper for SSO configuration.
      */
     public static function getSettings(): self

@@ -4,48 +4,52 @@
 <div class="min-h-[85vh] py-12 px-4 sm:px-6 lg:px-8 relative">
     <div class="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(20,184,166,0.12),transparent)] pointer-events-none"></div>
 
-    <div class="max-w-5xl mx-auto space-y-8 relative z-10">
+    @php
+        $ssoSetting = \App\Models\SsoSetting::getSettings();
+        $googleSetting = \App\Models\GoogleSetting::getSettings();
+        $ssoReady = $ssoSetting && $ssoSetting->isReady();
+        $initialMobileTab = ($errors->any() || old('email') || session('error')) ? 'general' : 'asn';
+    @endphp
+
+    <div class="{{ $ssoReady ? 'max-w-5xl' : 'max-w-[480px]' }} mx-auto space-y-6 sm:space-y-8 relative z-10">
         
         <!-- Header -->
-        <div class="text-center max-w-xl mx-auto space-y-2">
-            @if($appSetting && $appSetting->logo_path)
-                <img src="{{ $appSetting->logo_url }}" class="h-12 w-auto mx-auto object-contain" alt="{{ $appSetting->app_name }}">
-            @else
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#26572A] via-[#1f6e3a] to-[#309194] text-white font-black text-2xl flex items-center justify-center mx-auto shadow-md shadow-emerald-800/20">
-                    S
-                </div>
-            @endif
+        <div class="text-center max-w-xl mx-auto space-y-2.5">
+            <img src="{{ asset('images/branding/sikompeten-berau-square.webp') }}"
+                 class="block w-[112px] h-[112px] sm:w-[144px] sm:h-[144px] mx-auto object-contain"
+                 alt="{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}">
             <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Portal Masuk {{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}</h1>
-            <p class="text-xs sm:text-sm text-slate-500">Pilih jalur autentikasi sesuai profil kepesertaan Anda untuk mengakses pembelajaran dan sertifikat.</p>
+            <p class="text-xs sm:text-sm text-slate-500">
+                @if($ssoReady)
+                    Pilih jalur autentikasi sesuai profil kepesertaan Anda untuk mengakses pembelajaran dan sertifikat.
+                @else
+                    Masuk untuk mengakses pelatihan dan sertifikat Anda.
+                @endif
+            </p>
         </div>
 
-        @php 
-            $ssoSetting = \App\Models\SsoSetting::getSettings(); 
-            $googleSetting = \App\Models\GoogleSetting::getSettings();
-            $initialMobileTab = ($errors->any() || old('email') || session('error')) ? 'general' : 'asn';
-        @endphp
+        @if($ssoReady)
+            <div class="space-y-6" x-data="{ mobileTab: '{{ $initialMobileTab }}' }">
+                <!-- Mobile Segmented Tabs Switcher (Visible on mobile, hidden on lg) -->
+                <div class="lg:hidden flex p-1 bg-slate-200/80 rounded-2xl max-w-md mx-auto">
+                    <button type="button" @click="mobileTab = 'asn'" :class="mobileTab === 'asn' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <span>🏛️</span>
+                        <span>Jalur ASN Daerah</span>
+                    </button>
+                    <button type="button" @click="mobileTab = 'general'" :class="mobileTab === 'general' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <span>👥</span>
+                        <span>Peserta Umum</span>
+                    </button>
+                </div>
 
-        <div class="space-y-6" x-data="{ mobileTab: '{{ $initialMobileTab }}' }">
-            <!-- Mobile Segmented Tabs Switcher (Visible on mobile, hidden on lg) -->
-            <div class="lg:hidden flex p-1 bg-slate-200/80 rounded-2xl max-w-md mx-auto">
-                <button type="button" @click="mobileTab = 'asn'" :class="mobileTab === 'asn' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
-                    <span>🏛️</span>
-                    <span>Jalur ASN Daerah</span>
-                </button>
-                <button type="button" @click="mobileTab = 'general'" :class="mobileTab === 'general' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
-                    <span>👥</span>
-                    <span>Peserta Umum</span>
-                </button>
-            </div>
+                <!-- Dual Login Grid (Side-by-side on desktop, stacked with tab control on mobile) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
-            <!-- Dual Login Grid (Side-by-side on desktop, stacked with tab control on mobile) -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-
-                <!-- ======================================================== -->
-                <!-- PANEL 1: JALUR KHUSUS ASN DAERAH (SINGLE SIGN-ON) -->
-                <!-- ======================================================== -->
-                <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-700/60 shadow-xl flex flex-col justify-between relative overflow-hidden"
-                     :class="{ 'hidden lg:flex': mobileTab !== 'asn', 'flex': mobileTab === 'asn' }">
+                    <!-- ======================================================== -->
+                    <!-- PANEL 1: JALUR KHUSUS ASN DAERAH (SINGLE SIGN-ON) -->
+                    <!-- ======================================================== -->
+                    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-700/60 shadow-xl flex flex-col justify-between relative overflow-hidden"
+                         :class="{ 'hidden lg:flex': mobileTab !== 'asn', 'flex': mobileTab === 'asn' }">
 
                     <!-- Background decoration -->
                     <div class="absolute -top-24 -right-24 w-60 h-60 rounded-full bg-brand-500/10 blur-3xl pointer-events-none"></div>
@@ -105,12 +109,14 @@
                         </a>
                     </div>
                 </div>
+        @endif
 
                 <!-- ======================================================== -->
                 <!-- PANEL 2: JALUR PESERTA UMUM / LUAR DAERAH -->
                 <!-- ======================================================== -->
-                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm flex flex-col justify-between"
-                     :class="{ 'hidden lg:flex': mobileTab !== 'general', 'flex': mobileTab === 'general' }">
+                <div data-general-login-card
+                     class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm flex flex-col justify-between {{ $ssoReady ? '' : 'w-full' }}"
+                     @if($ssoReady) :class="{ 'hidden lg:flex': mobileTab !== 'general', 'flex': mobileTab === 'general' }" @endif>
 
                     <div class="space-y-5">
                         <!-- Badge & Title -->
@@ -201,8 +207,10 @@
 
                 </div>
 
+        @if($ssoReady)
             </div>
         </div>
+        @endif
 
         <script nonce="{{ $cspNonce ?? '' }}">
             document.addEventListener('DOMContentLoaded', function() {

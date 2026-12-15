@@ -140,6 +140,12 @@ class LoginDemoButtonsTest extends TestCase
 
     public function test_login_form_controls_mobile_tabs_and_readable_errors(): void
     {
+        SsoSetting::getSettings()->update([
+            'is_active' => true,
+            'client_id' => 'sso-client-test',
+            'authorization_url' => 'https://sso.example.invalid/authorize',
+        ]);
+
         $html = $this->loginHtml();
 
         $this->assertStringContainsString('action="'.route('login').'"', $html);
@@ -149,7 +155,7 @@ class LoginDemoButtonsTest extends TestCase
         $this->assertStringContainsString('pageshow', $html);
         $this->assertStringContainsString('checkValidity', $html);
 
-        // Hanya ada satu scope x-data mobileTab sehingga tab mobile benar-benar mengontrol panel form.
+        // Saat SSO aktif, hanya ada satu scope x-data mobileTab sehingga tab mobile benar-benar mengontrol panel form.
         $this->assertSame(1, substr_count($html, 'mobileTab:'));
 
         // Kegagalan login menampilkan pesan yang dapat dibaca dan membiarkan form siap dipakai ulang.
@@ -214,7 +220,12 @@ class LoginDemoButtonsTest extends TestCase
 
         $rendered = [];
         foreach ($environments as $label => $env) {
-            SsoSetting::getSettings()->update(['button_label' => $env['sso']]);
+            SsoSetting::getSettings()->update([
+                'is_active' => true,
+                'client_id' => 'sso-client-'.$label,
+                'authorization_url' => 'https://sso.example.invalid/authorize',
+                'button_label' => $env['sso'],
+            ]);
             GoogleSetting::getSettings()->update(['button_label' => $env['google'], 'is_active' => true]);
             \App\Models\AppSetting::getSettings()->update(['app_name' => $env['name']]);
 
@@ -239,5 +250,67 @@ class LoginDemoButtonsTest extends TestCase
 
         GoogleSetting::getSettings()->update(['is_active' => true]);
         $this->assertStringContainsString('/auth/google/redirect', $this->loginHtml());
+    }
+
+    public function test_login_adapts_to_all_four_sso_and_google_combinations_and_shares_square_logo(): void
+    {
+        $squareAsset = 'images/branding/sikompeten-berau-square.webp';
+
+        // 1. SSO nonaktif + Google nonaktif
+        SsoSetting::getSettings()->update(['is_active' => false, 'client_id' => '', 'authorization_url' => '']);
+        GoogleSetting::getSettings()->update(['is_active' => false]);
+        $html = $this->loginHtml();
+        $this->assertStringContainsString($squareAsset, $html);
+        $this->assertStringContainsString('Masuk untuk mengakses pelatihan dan sertifikat Anda.', $html);
+        $this->assertStringContainsString('max-w-[480px]', $html);
+        $this->assertStringContainsString('Login Peserta Umum', $html);
+        $this->assertStringNotContainsString('SSO Ready', $html);
+        $this->assertStringNotContainsString('/auth/sso/redirect', $html);
+        $this->assertStringNotContainsString('mobileTab:', $html);
+        $this->assertStringNotContainsString('/auth/google/redirect', $html);
+        $this->assertStringNotContainsString('role="alert"', $html);
+
+        // Akses langsung ke /auth/sso/redirect tetap ditolak backend saat nonaktif.
+        $this->get('/auth/sso/redirect')->assertRedirect(route('login'))->assertSessionHas('error');
+
+        // 2. SSO nonaktif + Google aktif
+        GoogleSetting::getSettings()->update(['is_active' => true]);
+        $html = $this->loginHtml();
+        $this->assertStringContainsString('max-w-[480px]', $html);
+        $this->assertStringNotContainsString('SSO Ready', $html);
+        $this->assertStringNotContainsString('/auth/sso/redirect', $html);
+        $this->assertStringContainsString('/auth/google/redirect', $html);
+
+        // 2b. SSO is_active=true tetapi konfigurasi belum lengkap -> tetap diperlakukan nonaktif di layar & backend.
+        SsoSetting::getSettings()->update(['is_active' => true, 'client_id' => '', 'authorization_url' => '']);
+        $html = $this->loginHtml();
+        $this->assertStringContainsString('max-w-[480px]', $html);
+        $this->assertStringNotContainsString('/auth/sso/redirect', $html);
+        $this->get('/auth/sso/redirect')->assertRedirect(route('login'))->assertSessionHas('error');
+
+        // 3. SSO aktif & terkonfigurasi + Google nonaktif
+        SsoSetting::getSettings()->update([
+            'is_active' => true,
+            'client_id' => 'sso-berau-client',
+            'authorization_url' => 'https://sso.beraukab.go.id/oauth/authorize',
+        ]);
+        GoogleSetting::getSettings()->update(['is_active' => false]);
+        $html = $this->loginHtml();
+        $this->assertStringContainsString('max-w-5xl', $html);
+        $this->assertStringContainsString('SSO Ready', $html);
+        $this->assertStringContainsString('/auth/sso/redirect', $html);
+        $this->assertStringContainsString('mobileTab:', $html);
+        $this->assertStringContainsString('Pilih jalur autentikasi sesuai profil kepesertaan Anda', $html);
+        $this->assertStringNotContainsString('/auth/google/redirect', $html);
+
+        // 4. SSO aktif & terkonfigurasi + Google aktif
+        GoogleSetting::getSettings()->update(['is_active' => true]);
+        $html = $this->loginHtml();
+        $this->assertStringContainsString('/auth/sso/redirect', $html);
+        $this->assertStringContainsString('/auth/google/redirect', $html);
+
+        // Footer publik memakai file persegi yang sama dengan /login.
+        $homeHtml = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString($squareAsset, $homeHtml);
     }
 }

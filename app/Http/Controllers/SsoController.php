@@ -20,15 +20,12 @@ class SsoController extends Controller
     {
         $setting = SsoSetting::getSettings();
 
-        if (!$setting->is_active) {
-            return redirect()->route('login')
-                ->with('error', 'Sistem SSO belum diaktifkan oleh Administrator LMS.');
-        }
+        if (! $setting->isReady()) {
+            $message = ! $setting->is_active
+                ? 'Sistem SSO belum diaktifkan oleh Administrator LMS.'
+                : 'Konfigurasi SSO belum lengkap. Silakan lengkapi Client ID dan Authorization URL di Admin Panel.';
 
-        // Check if authorization URL is configured
-        if (empty($setting->authorization_url) || empty($setting->client_id)) {
-            return redirect()->route('login')
-                ->with('error', 'Konfigurasi SSO belum lengkap. Silakan lengkapi Client ID dan Authorization URL di Admin Panel.');
+            return redirect()->route('login')->with('error', $message);
         }
 
         $state = Str::random(40);
