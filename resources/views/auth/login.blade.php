@@ -119,19 +119,6 @@
                      @if($ssoReady) :class="{ 'hidden lg:flex': mobileTab !== 'general', 'flex': mobileTab === 'general' }" @endif>
 
                     <div class="space-y-5">
-                        <!-- Badge & Title -->
-                        <div class="space-y-1.5">
-                            <div class="flex items-center gap-2">
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
-                                    Jalur Umum & Mandiri
-                                </span>
-                            </div>
-                            <h2 class="text-xl font-black text-slate-900 tracking-tight">Login Peserta Umum</h2>
-                            <p class="text-xs text-slate-500">
-                                Untuk masyarakat umum, akademisi, profesional swasta, atau peserta dari luar daerah.
-                            </p>
-                        </div>
-
                         @if($errors->any())
                             <div role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
                                 {{ $errors->first() }}

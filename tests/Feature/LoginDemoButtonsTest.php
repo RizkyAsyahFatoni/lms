@@ -263,7 +263,12 @@ class LoginDemoButtonsTest extends TestCase
         $this->assertStringContainsString($squareAsset, $html);
         $this->assertStringContainsString('Masuk untuk mengakses pelatihan dan sertifikat Anda.', $html);
         $this->assertStringContainsString('max-w-[480px]', $html);
-        $this->assertStringContainsString('Login Peserta Umum', $html);
+        $this->assertStringContainsString('Alamat Email', $html);
+        $this->assertStringNotContainsString('Jalur Umum &amp; Mandiri', $html);
+        $this->assertStringNotContainsString('Jalur Umum & Mandiri', $html);
+        $this->assertStringNotContainsString('Login Peserta Umum', $html);
+        $this->assertStringNotContainsString('Untuk masyarakat umum', $html);
+        $this->assertStringNotContainsString('atau masuk dengan email', $html);
         $this->assertStringNotContainsString('SSO Ready', $html);
         $this->assertStringNotContainsString('/auth/sso/redirect', $html);
         $this->assertStringNotContainsString('mobileTab:', $html);
@@ -277,9 +282,11 @@ class LoginDemoButtonsTest extends TestCase
         GoogleSetting::getSettings()->update(['is_active' => true]);
         $html = $this->loginHtml();
         $this->assertStringContainsString('max-w-[480px]', $html);
+        $this->assertStringNotContainsString('Login Peserta Umum', $html);
         $this->assertStringNotContainsString('SSO Ready', $html);
         $this->assertStringNotContainsString('/auth/sso/redirect', $html);
         $this->assertStringContainsString('/auth/google/redirect', $html);
+        $this->assertStringContainsString('atau masuk dengan email', $html);
 
         // 2b. SSO is_active=true tetapi konfigurasi belum lengkap -> tetap diperlakukan nonaktif di layar & backend.
         SsoSetting::getSettings()->update(['is_active' => true, 'client_id' => '', 'authorization_url' => '']);
