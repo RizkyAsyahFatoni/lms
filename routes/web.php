@@ -187,15 +187,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
         Route::post('/users/{user}/status', [UserController::class, 'toggleStatus'])->name('users.status');
 
-        // Pengelolaan Role (KAK: 6 Role)
-        Route::get('/roles', [UserController::class, 'roles'])->name('roles.index');
-
-        // Pengaturan Hak Akses (Permissions Matrix)
-        Route::get('/permissions', [UserController::class, 'permissions'])->name('permissions.index');
-        Route::post('/permissions', [UserController::class, 'updatePermissions'])->name('permissions.update');
-
-        // Pencatatan Aktivitas Pengguna (Audit Trail)
-        Route::get('/activity-logs', [UserController::class, 'activityLogs'])->name('activity-logs.index');
+        // Pengelolaan Role, Hak Akses, & Audit Trail — Khusus Administrator / BKPSDM
+        Route::middleware('role:super_admin,admin,bkpsdm')->group(function () {
+            Route::get('/roles', [UserController::class, 'roles'])->name('roles.index');
+            Route::get('/permissions', [UserController::class, 'permissions'])->name('permissions.index');
+            Route::post('/permissions', [UserController::class, 'updatePermissions'])->name('permissions.update');
+            Route::get('/activity-logs', [UserController::class, 'activityLogs'])->name('activity-logs.index');
+        });
 
         // Trainer Management
         Route::get('/trainers', [\App\Http\Controllers\Admin\TrainerController::class, 'index'])->name('trainers.index');
@@ -235,52 +233,55 @@ Route::middleware('auth')->group(function () {
         Route::get('/submissions', [AdminController::class, 'submissions'])->name('submissions.index');
         Route::post('/submissions/{submission}/grade', [AdminController::class, 'gradeSubmission'])->name('submissions.grade');
 
-        // Konfigurasi Integrasi Single Sign-On (SSO)
-        Route::get('/sso', [IntegrationController::class, 'ssoSettings'])->name('sso.index');
-        Route::post('/sso', [IntegrationController::class, 'updateSsoSettings'])->name('sso.update');
+        // Pengaturan Sistem, Branding, SSO, SIMPEG, Email & API — Khusus Super Admin / Admin / BKPSDM
+        Route::middleware('role:super_admin,admin,bkpsdm')->group(function () {
+            // Konfigurasi Integrasi Single Sign-On (SSO)
+            Route::get('/sso', [IntegrationController::class, 'ssoSettings'])->name('sso.index');
+            Route::post('/sso', [IntegrationController::class, 'updateSsoSettings'])->name('sso.update');
 
-        // Integrasi REST API SIMPEG Kabupaten (Plug & Play)
-        Route::get('/simpeg', [SimpegController::class, 'index'])->name('simpeg.index');
-        Route::post('/simpeg', [SimpegController::class, 'update'])->name('simpeg.update');
-        Route::post('/simpeg/test', [SimpegController::class, 'testConnection'])->name('simpeg.test');
-        Route::post('/simpeg/sync-all', [SimpegController::class, 'syncAll'])->name('simpeg.sync-all');
-        Route::post('/simpeg/sync-nip', [SimpegController::class, 'syncByNip'])->name('simpeg.sync-nip');
+            // Integrasi REST API SIMPEG Kabupaten (Plug & Play)
+            Route::get('/simpeg', [SimpegController::class, 'index'])->name('simpeg.index');
+            Route::post('/simpeg', [SimpegController::class, 'update'])->name('simpeg.update');
+            Route::post('/simpeg/test', [SimpegController::class, 'testConnection'])->name('simpeg.test');
+            Route::post('/simpeg/sync-all', [SimpegController::class, 'syncAll'])->name('simpeg.sync-all');
+            Route::post('/simpeg/sync-nip', [SimpegController::class, 'syncByNip'])->name('simpeg.sync-nip');
 
-        // Konfigurasi Email SMTP & Template Balasan Notifikasi (7 Skenario KAK)
-        Route::get('/mail-settings', [\App\Http\Controllers\Admin\MailSettingController::class, 'index'])->name('mail.index');
-        Route::post('/mail-settings/smtp', [\App\Http\Controllers\Admin\MailSettingController::class, 'updateSmtp'])->name('mail.update-smtp');
-        Route::post('/mail-settings/test', [\App\Http\Controllers\Admin\MailSettingController::class, 'testConnection'])->name('mail.test');
-        Route::post('/mail-settings/templates/{template}', [\App\Http\Controllers\Admin\MailSettingController::class, 'updateTemplate'])->name('mail.templates.update');
-        Route::post('/mail-settings/templates/{template}/reset', [\App\Http\Controllers\Admin\MailSettingController::class, 'resetTemplate'])->name('mail.templates.reset');
-        Route::get('/mail-settings/templates/{template}/preview', [\App\Http\Controllers\Admin\MailSettingController::class, 'previewTemplate'])->name('mail.templates.preview');
-        Route::post('/mail-settings/send-reminder/webinar/{webinar}', [\App\Http\Controllers\Admin\MailSettingController::class, 'sendWebinarReminder'])->name('mail.send-webinar-reminder');
+            // Konfigurasi Email SMTP & Template Balasan Notifikasi (7 Skenario KAK)
+            Route::get('/mail-settings', [\App\Http\Controllers\Admin\MailSettingController::class, 'index'])->name('mail.index');
+            Route::post('/mail-settings/smtp', [\App\Http\Controllers\Admin\MailSettingController::class, 'updateSmtp'])->name('mail.update-smtp');
+            Route::post('/mail-settings/test', [\App\Http\Controllers\Admin\MailSettingController::class, 'testConnection'])->name('mail.test');
+            Route::post('/mail-settings/templates/{template}', [\App\Http\Controllers\Admin\MailSettingController::class, 'updateTemplate'])->name('mail.templates.update');
+            Route::post('/mail-settings/templates/{template}/reset', [\App\Http\Controllers\Admin\MailSettingController::class, 'resetTemplate'])->name('mail.templates.reset');
+            Route::get('/mail-settings/templates/{template}/preview', [\App\Http\Controllers\Admin\MailSettingController::class, 'previewTemplate'])->name('mail.templates.preview');
+            Route::post('/mail-settings/send-reminder/webinar/{webinar}', [\App\Http\Controllers\Admin\MailSettingController::class, 'sendWebinarReminder'])->name('mail.send-webinar-reminder');
 
-        // External ASN API Integrations & API Keys
-        Route::get('/api-integrations', [IntegrationController::class, 'apiKeys'])->name('api.index');
-        Route::post('/api-integrations', [IntegrationController::class, 'storeApiKey'])->name('api.store');
-        Route::post('/api-integrations/google', [IntegrationController::class, 'updateGoogleSettings'])->name('api.google.update');
-        Route::post('/api-integrations/payment', [IntegrationController::class, 'updatePaymentSettings'])->name('api.payment.update');
-        Route::post('/api-integrations/{apiKey}/toggle', [IntegrationController::class, 'toggleApiKey'])->name('api.toggle');
-        Route::delete('/api-integrations/{apiKey}', [IntegrationController::class, 'revokeApiKey'])->name('api.destroy');
+            // External ASN API Integrations & API Keys
+            Route::get('/api-integrations', [IntegrationController::class, 'apiKeys'])->name('api.index');
+            Route::post('/api-integrations', [IntegrationController::class, 'storeApiKey'])->name('api.store');
+            Route::post('/api-integrations/google', [IntegrationController::class, 'updateGoogleSettings'])->name('api.google.update');
+            Route::post('/api-integrations/payment', [IntegrationController::class, 'updatePaymentSettings'])->name('api.payment.update');
+            Route::post('/api-integrations/{apiKey}/toggle', [IntegrationController::class, 'toggleApiKey'])->name('api.toggle');
+            Route::delete('/api-integrations/{apiKey}', [IntegrationController::class, 'revokeApiKey'])->name('api.destroy');
 
-        // Unified System Settings (Identity, Footer, JP ASN)
-        Route::get('/settings', [\App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('settings.index');
-        Route::post('/settings/identity', [\App\Http\Controllers\Admin\SettingsController::class, 'updateIdentity'])->name('settings.identity.update');
-        Route::post('/settings/footer', [\App\Http\Controllers\Admin\SettingsController::class, 'updateFooter'])->name('settings.footer.update');
-        Route::post('/settings/jp', [\App\Http\Controllers\Admin\SettingsController::class, 'updateJp'])->name('settings.jp.update');
-        Route::post('/settings/layout', [\App\Http\Controllers\Admin\SettingsController::class, 'updateLayout'])->name('settings.layout.update');
-        Route::post('/settings/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('settings.reset-logo');
-        Route::post('/settings/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('settings.reset-square-logo');
-        Route::post('/settings/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('settings.reset-favicon');
+            // Unified System Settings (Identity, Footer, JP ASN)
+            Route::get('/settings', [\App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('settings.index');
+            Route::post('/settings/identity', [\App\Http\Controllers\Admin\SettingsController::class, 'updateIdentity'])->name('settings.identity.update');
+            Route::post('/settings/footer', [\App\Http\Controllers\Admin\SettingsController::class, 'updateFooter'])->name('settings.footer.update');
+            Route::post('/settings/jp', [\App\Http\Controllers\Admin\SettingsController::class, 'updateJp'])->name('settings.jp.update');
+            Route::post('/settings/layout', [\App\Http\Controllers\Admin\SettingsController::class, 'updateLayout'])->name('settings.layout.update');
+            Route::post('/settings/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('settings.reset-logo');
+            Route::post('/settings/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('settings.reset-square-logo');
+            Route::post('/settings/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('settings.reset-favicon');
 
-        // Aliases for backwards-compatibility
-        Route::get('/branding', fn() => redirect()->route('admin.settings.index', ['tab' => 'identity']))->name('branding.index');
-        Route::post('/branding', [\App\Http\Controllers\Admin\SettingsController::class, 'updateIdentity'])->name('branding.update');
-        Route::post('/branding/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('branding.reset-logo');
-        Route::post('/branding/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('branding.reset-square-logo');
-        Route::post('/branding/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('branding.reset-favicon');
-        Route::get('/footer', fn() => redirect()->route('admin.settings.index', ['tab' => 'footer']))->name('footer.index');
-        Route::post('/footer', [\App\Http\Controllers\Admin\SettingsController::class, 'updateFooter'])->name('footer.update');
+            // Aliases for backwards-compatibility
+            Route::get('/branding', fn() => redirect()->route('admin.settings.index', ['tab' => 'identity']))->name('branding.index');
+            Route::post('/branding', [\App\Http\Controllers\Admin\SettingsController::class, 'updateIdentity'])->name('branding.update');
+            Route::post('/branding/reset-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetLogo'])->name('branding.reset-logo');
+            Route::post('/branding/reset-square-logo', [\App\Http\Controllers\Admin\SettingsController::class, 'resetSquareLogo'])->name('branding.reset-square-logo');
+            Route::post('/branding/reset-favicon', [\App\Http\Controllers\Admin\SettingsController::class, 'resetFavicon'])->name('branding.reset-favicon');
+            Route::get('/footer', fn() => redirect()->route('admin.settings.index', ['tab' => 'footer']))->name('footer.index');
+            Route::post('/footer', [\App\Http\Controllers\Admin\SettingsController::class, 'updateFooter'])->name('footer.update');
+        });
 
         // External JP Review (Admin)
         Route::get('/jp-eksternal', [AdminController::class, 'externalTrainings'])->name('external-trainings.index');
