@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="min-h-[85vh] py-12 px-4 sm:px-6 lg:px-8 relative">
+<div class="min-h-[85vh] pt-6 pb-12 sm:pt-8 sm:pb-12 px-4 sm:px-6 lg:px-8 relative">
     <div class="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(20,184,166,0.12),transparent)] pointer-events-none"></div>
 
     @php
@@ -11,15 +11,15 @@
         $initialMobileTab = ($errors->any() || old('email') || session('error')) ? 'general' : 'asn';
     @endphp
 
-    <div class="{{ $ssoReady ? 'max-w-5xl' : 'max-w-[480px]' }} mx-auto space-y-6 sm:space-y-8 relative z-10">
+    <div class="{{ $ssoReady ? 'max-w-5xl' : 'max-w-[480px]' }} mx-auto space-y-6 relative z-10">
         
         <!-- Header -->
-        <div class="text-center max-w-xl mx-auto space-y-2.5">
+        <div class="text-center max-w-xl mx-auto">
             <img src="{{ $appSetting?->square_logo_url ?? asset(\App\Models\AppSetting::DEFAULT_SQUARE_LOGO_PATH) }}"
-                 class="block w-[112px] h-[112px] sm:w-[144px] sm:h-[144px] mx-auto object-contain"
+                 class="block w-[176px] h-[176px] md:w-[200px] md:h-[200px] lg:w-[224px] lg:h-[224px] mx-auto mb-3 object-contain"
                  alt="{{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}">
             <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Portal Masuk {{ $appSetting->app_name ?? 'SIKOMPETEN BERAU' }}</h1>
-            <p class="text-xs sm:text-sm text-slate-500">
+            <p class="mt-2 text-xs sm:text-sm text-slate-500">
                 @if($ssoReady)
                     Pilih jalur autentikasi sesuai profil kepesertaan Anda untuk mengakses pembelajaran dan sertifikat.
                 @else
